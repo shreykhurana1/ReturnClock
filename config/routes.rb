@@ -1,9 +1,6 @@
 Rails.application.routes.draw do
   resource :session
-  resources :passwords, only: %i[ new create ] do
-    get :edit, on: :collection
-    patch :reset, action: :update, on: :collection
-  end
+  resources :passwords, param: :token
 
   root "home#index"
   get "dashboard", to: "dashboard#index"

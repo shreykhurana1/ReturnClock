@@ -1,14 +1,8 @@
-<main class="auth-page auth-form-container">
-  <h1><%= t("ui.forgot_password") %></h1>
-  <%= tag.div(localized_flash(flash[:alert]), class: "auth-error", role: "alert") if flash[:alert] %>
+<h1><%= t("ui.forgot_password") %></h1>
 
-  <%= form_with url: passwords_path do |form| %>
-    <div class="auth-field">
-      <%= form.label :email_address, t("ui.email") %>
-      <%= form.email_field :email_address, required: true, autocomplete: "username", maxlength: 254 %>
-    </div>
-    <%= form.submit t("ui.send_reset"), class: "auth-button auth-submit" %>
-  <% end %>
+<%= tag.div(localized_flash(flash[:alert]), style: "color:red") if flash[:alert] %>
 
-  <div class="auth-form-links"><p><%= link_to t("ui.sign_in"), new_session_path %></p></div>
-</main>
+<%= form_with url: passwords_path do |form| %>
+  <%= form.email_field :email_address, required: true, autofocus: true, autocomplete: "username", placeholder: t("ui.enter_email"), value: params[:email_address] %><br>
+  <%= form.submit t("ui.send_reset") %>
+<% end %>

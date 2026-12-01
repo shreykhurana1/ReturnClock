@@ -22,9 +22,6 @@
   <% end %>
 
   <div class="auth-form-links">
-    <% if Rails.configuration.x.password_resets_enabled %>
-      <p><%= link_to t("ui.forgot_password"), new_password_path %></p>
-    <% end %>
     <p><%= t("ui.new_account") %> <%= link_to t("ui.create_account"), sign_up_path %></p>
   </div>
 </main>
