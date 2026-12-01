@@ -15,6 +15,7 @@ module ReturnClock
     config.x.password_resets_enabled = true
     # Production disables this until a real email provider is configured.
     config.x.reminder_emails_enabled = true
+    config.action_mailer.default_options = { from: "from@example.com" }
 
     # Please, add to the `ignore` list any other `lib` subdirectories that do
     # not contain `.rb` files, or that should not be reloaded or eager loaded.

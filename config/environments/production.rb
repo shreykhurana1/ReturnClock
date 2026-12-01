@@ -57,21 +57,30 @@ Rails.application.configure do
   config.x.password_resets_enabled = false
   config.x.reminder_emails_enabled = false
 
-  # Ignore bad email addresses and do not raise email delivery errors.
-  # Set this to true and configure the email server for immediate delivery to raise delivery errors.
-  # config.action_mailer.raise_delivery_errors = false
-
   # Set host to be used by links generated in mailer templates.
   config.action_mailer.default_url_options = { host: ENV["APP_HOST"], protocol: "https" }
 
-  # Specify outgoing SMTP server. Remember to add smtp/* credentials via bin/rails credentials:edit.
-  # config.action_mailer.smtp_settings = {
-  #   user_name: Rails.application.credentials.dig(:smtp, :user_name),
-  #   password: Rails.application.credentials.dig(:smtp, :password),
-  #   address: "smtp.example.com",
-  #   port: 587,
-  #   authentication: :plain
-  # }
+  # Only the manual SMTP test opts in to delivery, for a single message.
+  config.action_mailer.perform_deliveries = false
+  config.action_mailer.raise_delivery_errors = true
+  # Action Mailer's debug logger can include message contents.
+  config.action_mailer.logger = nil
+
+  gmail_username = ENV.fetch("GMAIL_SMTP_USERNAME", "").strip.downcase
+  gmail_app_password = ENV.fetch("GMAIL_SMTP_APP_PASSWORD", "").delete(" ").strip
+  from_address = ENV.fetch("MAIL_FROM_ADDRESS", "").strip.downcase
+  config.x.gmail_smtp_configured = URI::MailTo::EMAIL_REGEXP.match?(gmail_username) &&
+    gmail_app_password.present? && from_address == gmail_username
+
+  if config.x.gmail_smtp_configured
+    config.action_mailer.default_options = { from: "ReturnClock <#{from_address}>" }
+    config.action_mailer.delivery_method = :smtp
+    config.action_mailer.smtp_settings = {
+      address: "smtp.gmail.com", port: 587, authentication: :plain,
+      user_name: gmail_username, password: gmail_app_password,
+      enable_starttls: :always, openssl_verify_mode: "peer", open_timeout: 5, read_timeout: 10
+    }
+  end
 
   # Enable locale fallbacks for I18n (makes lookups for any locale fall back to
   # the I18n.default_locale when a translation cannot be found).
