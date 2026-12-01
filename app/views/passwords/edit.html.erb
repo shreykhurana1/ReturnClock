@@ -1,9 +1,43 @@
-<h1><%= t("ui.update_password") %></h1>
-
-<%= tag.div(localized_flash(flash[:alert]), style: "color:red") if flash[:alert] %>
-
-<%= form_with url: password_path(params[:token]), method: :put do |form| %>
-  <%= form.password_field :password, required: true, autocomplete: "new-password", placeholder: t("ui.enter_password"), maxlength: 72 %><br>
-  <%= form.password_field :password_confirmation, required: true, autocomplete: "new-password", placeholder: t("ui.repeat_password"), maxlength: 72 %><br>
-  <%= form.submit t("ui.save") %>
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
 <% end %>
+
+<main class="auth-page auth-form-container" data-controller="password-reset">
+  <h1><%= t("ui.update_password") %></h1>
+
+  <% if @user&.errors&.any? %>
+    <div class="auth-error" id="reset-errors" role="alert" tabindex="-1" data-password-reset-target="errors">
+      <ul>
+        <% @user.errors.each do |error| %>
+          <li><%= error.type == :too_short ? error.message : error.full_message %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+
+  <p data-password-reset-target="instructions" <%= "hidden" if @reset_token.present? %>>
+    Open the reset link from your email to choose a new password.
+  </p>
+  <noscript><p>Enable JavaScript in your browser to use your reset link.</p></noscript>
+
+  <%= form_with url: reset_passwords_path, method: :patch, data: { turbo: false, password_reset_target: "form" },
+        html: { hidden: @reset_token.blank? } do |form| %>
+    <%= form.hidden_field :token, value: @reset_token, data: { password_reset_target: "token" } %>
+    <div class="auth-field">
+      <%= form.label :password, t("ui.enter_password") %>
+      <%= form.password_field :password, value: nil, required: true, autocomplete: "new-password", maxlength: 72,
+            aria: { invalid: @user&.errors&.include?(:password) || nil,
+                    describedby: [ "reset-password-hint", ("reset-errors" if @user&.errors&.include?(:password)) ].compact.join(" ") } %>
+      <p id="reset-password-hint" class="auth-hint"><%= t("ui.password_hint") %></p>
+    </div>
+    <div class="auth-field">
+      <%= form.label :password_confirmation, t("ui.repeat_password") %>
+      <%= form.password_field :password_confirmation, value: nil, required: true, autocomplete: "new-password", maxlength: 72,
+            aria: { invalid: @user&.errors&.include?(:password_confirmation) || nil,
+                    describedby: ("reset-errors" if @user&.errors&.include?(:password_confirmation)) } %>
+    </div>
+    <%= form.submit t("ui.save"), class: "auth-button auth-submit" %>
+  <% end %>
+
+  <div class="auth-form-links"><p><%= link_to "Request a new reset link", new_password_path %></p></div>
+</main>
