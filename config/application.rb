@@ -11,12 +11,8 @@ module ReturnClock
     # Initialize configuration defaults for originally generated Rails version.
     config.load_defaults 8.1
 
-    # Production overrides these defaults for the restricted rollout.
+    # Production disables this until a real email provider is configured.
     config.x.password_resets_enabled = true
-    config.x.password_reset_allowed_recipients = nil
-    config.action_mailer.default_options = { from: "from@example.com" }
-    # Action Mailer's debug logging includes the message body and its reset link.
-    config.action_mailer.logger = nil
     # Production disables this until a real email provider is configured.
     config.x.reminder_emails_enabled = true
 

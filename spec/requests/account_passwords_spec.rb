@@ -31,12 +31,13 @@ RSpec.describe "Account password changes", type: :request do
     expect(user.reload.password_digest).to eq(original_digest)
   end
 
-  it "keeps the public sign-in and signup links connected" do
+  it "keeps the public sign-in and signup links connected without advertising recovery" do
     get root_path
     expect(response.parsed_body.at_css("a[href='#{new_session_path}']").text).to eq("Sign In")
     expect(response.parsed_body.at_css("a[href='#{sign_up_path}']").text).to eq("Create Account")
     get new_session_path
     expect(response.parsed_body.at_css("a[href='#{sign_up_path}']").text).to eq("Create Account")
+    expect(response.parsed_body.css("a[href='#{new_password_path}']")).to be_empty
     get sign_up_path
     expect(response.parsed_body.at_css("a[href='#{new_session_path}']").text).to eq("Sign In")
   end

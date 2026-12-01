@@ -53,37 +53,25 @@ Rails.application.configure do
   config.active_job.queue_adapter = :solid_queue
   # Solid Queue inherits the application's primary database connection.
 
-  # Keep the initial rollout limited to explicitly authorized Mailgun recipients.
-  config.x.password_reset_allowed_recipients = ENV.fetch("PASSWORD_RESET_ALLOWED_RECIPIENTS", "")
-    .split(",").map { |email| email.strip.downcase }.select { |email| URI::MailTo::EMAIL_REGEXP.match?(email) }
+  # Keep the built-in flow unavailable until email delivery is configured.
+  config.x.password_resets_enabled = false
   config.x.reminder_emails_enabled = false
 
-  app_host = ENV["APP_HOST"]
-  sender = ENV["MAIL_FROM_ADDRESS"]
-  smtp_server = ENV["MAILGUN_SMTP_SERVER"]
-  smtp_port = Integer(ENV["MAILGUN_SMTP_PORT"], exception: false)
-  smtp_login = ENV["MAILGUN_SMTP_LOGIN"]
-  smtp_password = ENV["MAILGUN_SMTP_PASSWORD"]
+  # Ignore bad email addresses and do not raise email delivery errors.
+  # Set this to true and configure the email server for immediate delivery to raise delivery errors.
+  # config.action_mailer.raise_delivery_errors = false
 
-  mail_configured = [ app_host, smtp_server ].all? { |host| host.to_s.match?(/\A[a-z0-9-]+(?:\.[a-z0-9-]+)+\z/i) } &&
-    URI::MailTo::EMAIL_REGEXP.match?(sender.to_s) && [ 25, 465, 587, 2525 ].include?(smtp_port) &&
-    smtp_login.present? && smtp_password.present?
+  # Set host to be used by links generated in mailer templates.
+  config.action_mailer.default_url_options = { host: ENV["APP_HOST"], protocol: "https" }
 
-  config.action_mailer.default_url_options = { host: app_host, protocol: "https" }
-  config.action_mailer.delivery_method = :smtp
-  config.action_mailer.perform_deliveries = ENV["EMAIL_DELIVERY_ENABLED"] == "true" && mail_configured
-  config.action_mailer.raise_delivery_errors = true
-  config.x.password_resets_enabled = config.action_mailer.perform_deliveries &&
-    ENV["PASSWORD_RESETS_ENABLED"] == "true" && config.x.password_reset_allowed_recipients.any?
-
-  if config.action_mailer.perform_deliveries
-    config.action_mailer.default_options = { from: sender }
-    config.action_mailer.smtp_settings = {
-      address: smtp_server, port: smtp_port, user_name: smtp_login, password: smtp_password,
-      authentication: :plain, ssl: smtp_port == 465, enable_starttls: (smtp_port == 465 ? false : :always),
-      openssl_verify_mode: "peer", open_timeout: 5, read_timeout: 10
-    }
-  end
+  # Specify outgoing SMTP server. Remember to add smtp/* credentials via bin/rails credentials:edit.
+  # config.action_mailer.smtp_settings = {
+  #   user_name: Rails.application.credentials.dig(:smtp, :user_name),
+  #   password: Rails.application.credentials.dig(:smtp, :password),
+  #   address: "smtp.example.com",
+  #   port: 587,
+  #   authentication: :plain
+  # }
 
   # Enable locale fallbacks for I18n (makes lookups for any locale fall back to
   # the I18n.default_locale when a translation cannot be found).
