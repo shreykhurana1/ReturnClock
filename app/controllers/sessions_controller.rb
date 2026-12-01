@@ -6,8 +6,8 @@ class SessionsController < ApplicationController
   end
 
   def create
-    if user = User.authenticate_by(email_address: params[:email_address], password: params[:password])
-      start_new_session_for user
+    user = User.authenticate_by(email_address: params[:email_address], password: params[:password])
+    if user && start_session_if_password_current(user)
       redirect_to after_authentication_url
     else
       flash[:email_address] = params[:email_address].to_s
@@ -19,4 +19,13 @@ class SessionsController < ApplicationController
     terminate_session
     redirect_to root_path, status: :see_other
   end
+
+  private
+    def start_session_if_password_current(user)
+      verified_digest = user.password_digest
+      # A password change may have revoked sessions since these credentials were verified.
+      user.with_lock do
+        start_new_session_for(user) if user.password_digest == verified_digest
+      end
+    end
 end
