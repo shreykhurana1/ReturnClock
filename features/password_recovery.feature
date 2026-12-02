@@ -12,7 +12,8 @@ Feature: Requesting a password reset
     When I fill in "Email" with "<email>"
     And I press "Email reset instructions"
     Then I should see the "Sign In" heading
-    And I should see "If this address can receive a password reset email, instructions will be sent." in the main content
+    And I should see "Check your email" in the main content
+    And I should see "If an account exists for that address, password-reset instructions will be sent when permitted by our security limits." in the main content
 
     Examples:
       | email              |

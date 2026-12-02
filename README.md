@@ -1,107 +1,98 @@
 # ReturnClock
 
-ReturnClock is a Ruby on Rails application for tracking purchases and return deadlines. Users can create store return policies, add and manage purchases, and view upcoming returns and purchase history.
+ReturnClock helps shoppers manage purchases, store-specific return policies, deadlines, return and refund statuses, and purchase history. It was built for Columbia University’s Fall 2026 W4152 Engineering Software-as-a-Service course.
 
-Deployed app: [https://returnclock-a408217a60ef.herokuapp.com/](https://returnclock-a408217a60ef.herokuapp.com/)
-
+- Live website: [ReturnClock](https://returnclock-a408217a60ef.herokuapp.com/)
+- GitHub: [shreykhurana1/ReturnClock](https://github.com/shreykhurana1/ReturnClock)
 
 ## Team Members
 
-Member 1 Name: Ryan Shi\
-Member 1 UNI: rs4669\
-Member 2 Name: Jordan Wu\
-Member 2 UNI: xw2970\
-Member 3 Name: Shrey Khurana\
-Member 3 UNI: sk5662\
-Member 4 Name: Sophia Ling\
-Member 4 UNI: sl4909
+| Name | Columbia UNI |
+| --- | --- |
+| Shrey Khurana | `sk5662` |
+| Ryan Shi | `rs4669` |
+| Jordan Wu | `xw2970` |
+| Sophia Ling | `sl4909` |
 
+## Features
 
-## Setup
+- Register, sign in, and manage account settings, including changing your password.
+- Recover account access through Forgot Password using a secure, expiring link.
+- Add, edit, and delete purchases and update their statuses.
+- Save reusable store return policies and calculate deadlines from the purchase date and the selected policy.
+- View active purchases, upcoming deadlines, and returns and refunds in progress on the Dashboard.
+- Review expired active purchases along with kept and refunded purchases in History.
+- Opt into deadline reminder emails, verify the registered email address, and choose how far in advance to be reminded.
 
-**Requirements:** Ruby 3.3.14, Bundler 2.5.22, PostgreSQL 18, Git, and libvips.
+## Tech Stack
 
-**macOS (Homebrew):**
+Ruby on Rails 8.1.4.1, PostgreSQL, Hotwire (Turbo and Stimulus), Action Mailer, and Solid Queue. The production application runs on Heroku.
+
+## Local Setup
+
+Use Ruby **3.3.14** and Bundler **2.5.22**. Use PostgreSQL **18** to match local testing, and install Git and libvips from your platform’s package manager.
+
+**macOS with Homebrew**
 
 ```bash
 brew install git rbenv ruby-build postgresql@18 vips
 brew services start postgresql@18
-export PATH="$(brew --prefix postgresql@18)/bin:$PATH"
 ```
 
-**Windows (WSL Ubuntu):**
+**Windows with WSL Ubuntu**
 
-Install PostgreSQL 18 using the [official instructions](https://www.postgresql.org/download/linux/ubuntu/), then install the required dependencies:
+If `postgresql-18` is unavailable through `apt`, follow the [official PostgreSQL instructions for Ubuntu](https://www.postgresql.org/download/linux/ubuntu/) to enable the PostgreSQL Apt repository.
 
 ```bash
 sudo apt update
-sudo apt install -y build-essential git libssl-dev libreadline-dev zlib1g-dev libyaml-dev libffi-dev libpq-dev libvips-dev
+sudo apt install -y postgresql-18 git build-essential pkg-config libssl-dev libreadline-dev zlib1g-dev libyaml-dev libffi-dev libpq-dev libvips-dev
 sudo service postgresql start
 ```
 
-On WSL, ensure your Linux username has a PostgreSQL role with `CREATEDB` privileges. If the role is missing:
+Rails connects using your local username by default. On WSL, create a matching PostgreSQL role with permission to create databases if it is missing.
 
 ```bash
 sudo -u postgres createuser --createdb "$(whoami)"
 ```
 
-Install and configure [rbenv](https://github.com/rbenv/rbenv#installation), then install Ruby 3.3.14.
+**Install and run**
 
-**Run the application:**
+If Ruby 3.3.14 is already active, skip the `rbenv install` command below. Otherwise, set up [rbenv](https://github.com/rbenv/rbenv#installation) with [ruby-build](https://github.com/rbenv/ruby-build#installation), run `rbenv init`, and reopen your terminal.
 
 ```bash
 git clone https://github.com/shreykhurana1/ReturnClock.git
 cd ReturnClock
+rbenv install -s 3.3.14
 gem install bundler -v 2.5.22
 bundle install
 bin/rails db:prepare
-RAILS_ENV=test bin/rails db:prepare
 bin/rails server
 ```
 
-Open http://localhost:3000.
-
-## Return reminders
-
-In **Account Settings → Deadline alerts**, opt into email reminders and confirm
-your registered address from the email link within 30 minutes. You can change
-the lead time or turn reminders off in the same section. In live mode, Solid
-Queue checks eligible purchases hourly using each account's time zone.
-
-`REMINDER_EMAIL_MODE` controls production delivery.
-
-- `off` (default) pauses confirmation and reminder emails.
-- `pilot` limits confirmation emails to `REMINDER_EMAIL_PILOT_RECIPIENTS` and pauses scheduled delivery. Use `bin/rails reminders:preview` for a dry run. The one-message `bin/rails reminders:pilot` task requires `REMINDER_PILOT_RECIPIENT`, `REMINDER_PILOT_PURCHASE_ID`, and `CONFIRM_REMINDER_PILOT`.
-- `live` allows confirmation emails and scheduled reminders for verified, opted-in accounts.
-
-Heroku also uses `GMAIL_SMTP_USERNAME`, `GMAIL_SMTP_APP_PASSWORD`,
-`MAIL_FROM_ADDRESS`, `APP_HOST`, and `SOLID_QUEUE_IN_PUMA`.
+Open [http://localhost:3000](http://localhost:3000).
 
 ## Tests
 
+From the repository root, prepare the test database and run RSpec, Minitest, and Cucumber.
+
 ```bash
+RAILS_ENV=test bin/rails db:prepare
 bundle exec rspec
 bin/rails test
 bundle exec cucumber
 ```
 
-## Contributing
-
-Create a feature branch from the latest `main`, implement your changes, and run the tests before pushing.
+For the optional browser and JavaScript tests, install Chrome and Node.js, respectively.
 
 ```bash
-git switch main
-git pull origin main
-git switch -c your-name/feature-name
+bin/rails test:system
+node --test test/javascript/*_test.mjs
 ```
 
-Commit and push your changes, then open a pull request into `main`. Wait for GitHub Actions checks to pass before merging.
+## Email Features
 
-When working with user-specific data, use `Current.user` to scope database queries.
+ReturnClock supports optional return-deadline reminders and password recovery through Action Mailer and Solid Queue. Reminder emails require users to opt in and verify their email addresses. Outbound email requires SMTP configuration, but the core application can be run locally without it.
 
+## References / Acknowledgments
 
-## References
-
-[1] OpenAI, ChatGPT and Codex. https://chatgpt.com/ and https://openai.com/codex/
-
-Used for implementation assistance, debugging purchase status and store-policy workflows, resolving Rails and Heroku deployment issues, and supporting automated testing.
+AI tools, including [ChatGPT](https://chatgpt.com/), [Codex](https://openai.com/codex/), and [Claude](https://claude.ai/), were used for implementation assistance, debugging, and testing.
