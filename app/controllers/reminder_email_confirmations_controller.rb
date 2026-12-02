@@ -1,5 +1,6 @@
 class ReminderEmailConfirmationsController < ApplicationController
   allow_unauthenticated_access only: %i[ show confirm ]
+  secure_email_link_page :show, :confirm
   before_action :protect_confirmation_response, only: %i[ show confirm ]
 
   def create

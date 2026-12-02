@@ -27,9 +27,16 @@ class ReminderEmailConfirmationTest < ApplicationSystemTestCase
     message = ActionMailer::Base.deliveries.sole
     assert_equal [ email ], message.to
     link = URI.parse(Nokogiri::HTML(message.html_part.body.decoded).at_css("a")["href"])
+    page.current_window.resize_to(390, 844)
     visit "#{link.path}##{link.fragment}"
     assert_button "Confirm email"
     assert_equal "", page.evaluate_script("window.location.hash")
+    token = URI.decode_www_form(link.fragment).to_h.fetch("token")
+    assert_field "token", type: "hidden", with: token, visible: :hidden
+    assert_only_first_party_resources
+    content_width, viewport_width = page.evaluate_script("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+    assert_operator viewport_width, :<=, 390
+    assert_operator content_width, :<=, viewport_width
     assert_no_text "Your registered email is verified for reminders."
     click_button "Confirm email"
     assert_text "Your email is confirmed for ReturnClock reminders."

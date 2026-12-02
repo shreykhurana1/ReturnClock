@@ -25,7 +25,7 @@ Feature: Record a first purchase
     And I should see "Textbook" in the main content
     And I should see "Campus Store" in the main content
     And I should see "$49.99" in the main content
-    And the purchase should have a return deadline 30 days from today
+    And purchase "Textbook" should have a deadline 30 days from today
 
   Scenario Outline: Reject incomplete or invalid purchase details without adding a purchase
     Given an account exists for "shopper@example.com" with password "Password1!"
@@ -62,7 +62,7 @@ Feature: Record a first purchase
     And I add a purchase named "Textbook" costing "49.99" purchased today
     Then I should see the "<page>" heading
     And I should see "Textbook" in the main content
-    And the purchase should have a return deadline 30 days from today
+    And purchase "Textbook" should have a deadline 30 days from today
     When I follow "<other page>"
     Then I should not see a purchase named "Textbook"
 

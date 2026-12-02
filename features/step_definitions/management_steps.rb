@@ -75,8 +75,9 @@ Then("the {string} field should explain {string}") do |label, message|
 end
 
 Then("purchase {string} should have a deadline {int} days from today") do |name, days|
-  card = find(".purchase-card h2", exact_text: name).find(:xpath, "..")
-  expect(card).to have_selector("time[datetime='#{(Date.current + days).iso8601}']")
+  card = find(".purchase-card h2", exact_text: name).ancestor(".purchase-card")
+  deadline = card.find("dt", exact_text: "Return deadline").find(:xpath, "following-sibling::*[1][self::dd]")
+  expect(deadline).to have_selector("time[datetime='#{(Date.current + days).iso8601}']")
 end
 
 Then("I should not see a purchase named {string}") do |name|
