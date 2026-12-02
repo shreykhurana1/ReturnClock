@@ -18,8 +18,10 @@ class Purchase < ApplicationRecord
 
   belongs_to :user
   belongs_to :store_policy
+  has_many :reminder_deliveries
 
   before_save :record_status_dates
+  before_save :clear_reminder_on_deadline_change, if: :will_save_change_to_return_by?
   before_validation :default_price
   before_validation :calculate_return_by,
                     if: :deadline_needs_calculation?
@@ -49,6 +51,10 @@ class Purchase < ApplicationRecord
   end
 
   private
+
+  def clear_reminder_on_deadline_change
+    self.reminded_at = nil if persisted?
+  end
 
   # Remembers when a return was sent and when the refund arrived.
   def record_status_dates

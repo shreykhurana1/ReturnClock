@@ -20,7 +20,9 @@ RSpec.describe "Gmail SMTP configuration" do
       "RAILS_LOG_LEVEL" => "warn",
       "GMAIL_SMTP_USERNAME" => nil,
       "GMAIL_SMTP_APP_PASSWORD" => nil,
-      "MAIL_FROM_ADDRESS" => nil
+      "MAIL_FROM_ADDRESS" => nil,
+      "REMINDER_EMAIL_MODE" => nil,
+      "REMINDER_EMAIL_PILOT_RECIPIENTS" => nil
     }.merge(settings)
 
     script = <<~'RUBY'
@@ -35,10 +37,25 @@ RSpec.describe "Gmail SMTP configuration" do
       mailer = GmailSmtpTestMailer
       message = mailer.smoke_test("developer@example.test").message
       message.deliver
+      probe_user = Struct.new(:email_address) do
+        def generate_token_for(_purpose)
+          "dummy-confirmation-token"
+        end
+      end.new("recipient@example.test")
+      confirmation = ReminderEmailConfirmationMailer.confirm_address(probe_user).message
+      confirmation_link = Nokogiri::HTML(confirmation.html_part.body.decoded).at_css("a")["href"]
+      reminder_settings = Rails.configuration.x
+      unless reminder_settings.reminder_emails_enabled
+        ReminderJob.perform_now
+        ReminderEmailConfirmationJob.perform_now(-1, "dummy-request")
+      end
       smtp = mailer.smtp_settings || {}
       puts JSON.generate(
         configured: Rails.configuration.x.gmail_smtp_configured,
         reminders_enabled: Rails.configuration.x.reminder_emails_enabled,
+        reminder_mode: Rails.configuration.x.reminder_email_mode,
+        pilot_recipients: Rails.configuration.x.reminder_email_pilot_recipients,
+        confirmation_link: confirmation_link,
         recovery_enabled: Rails.configuration.x.password_resets_enabled,
         delivery_method: mailer.delivery_method,
         perform_deliveries: mailer.perform_deliveries,
@@ -70,6 +87,7 @@ RSpec.describe "Gmail SMTP configuration" do
       configured: true, reminders_enabled: false, recovery_enabled: false, perform_deliveries: false,
       delivery_method: "smtp", raise_delivery_errors: true, mailer_logging_disabled: true,
       sender: [ "ReturnClock" ], from: [ "returnclock@gmail.com" ], auth_matches: true,
+      confirmation_link: "https://returnclock.example.test/reminder-email/confirm#token=dummy-confirmation-token",
       smtp: {
         address: "smtp.gmail.com", port: 587, authentication: "plain", enable_starttls: "always",
         openssl_verify_mode: "peer", open_timeout: 5, read_timeout: 10
@@ -85,6 +103,23 @@ RSpec.describe "Gmail SMTP configuration" do
   it "fails closed when the sender does not match the authenticated Gmail account" do
     settings = gmail_settings.merge("MAIL_FROM_ADDRESS" => "other@gmail.com")
     expect(boot_mail_configuration(settings: settings)).to include(configured: false, perform_deliveries: false)
+  end
+
+  it "requires a nonempty, valid allowlist in pilot mode" do
+    settings = gmail_settings.merge("REMINDER_EMAIL_MODE" => "pilot", "REMINDER_EMAIL_PILOT_RECIPIENTS" => "invalid")
+    expect(boot_mail_configuration(settings: settings)).to include(reminders_enabled: false, reminder_mode: "pilot")
+    settings["REMINDER_EMAIL_PILOT_RECIPIENTS"] = " Test@Example.test,invalid "
+    expect(boot_mail_configuration(settings: settings)).to include(
+      reminders_enabled: true, reminder_mode: "pilot", pilot_recipients: [ "test@example.test" ], perform_deliveries: false
+    )
+  end
+
+  it "requires both explicit live mode and valid Gmail configuration" do
+    settings = { "REMINDER_EMAIL_MODE" => "live" }
+    expect(boot_mail_configuration(settings: settings)).to include(reminders_enabled: false)
+    expect(boot_mail_configuration(settings: gmail_settings.merge(settings))).to include(
+      reminders_enabled: true, reminder_mode: "live", perform_deliveries: false, recovery_enabled: false
+    )
   end
 
   %w[development test].each do |environment|

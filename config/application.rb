@@ -15,7 +15,11 @@ module ReturnClock
     config.x.password_resets_enabled = true
     # Production disables this until a real email provider is configured.
     config.x.reminder_emails_enabled = true
+    config.x.reminder_email_mode = "live"
+    config.x.reminder_email_pilot_recipients = []
     config.action_mailer.default_options = { from: "from@example.com" }
+    # Action Mailer's debug logger can include confirmation links and message contents.
+    config.action_mailer.logger = nil
 
     # Please, add to the `ignore` list any other `lib` subdirectories that do
     # not contain `.rb` files, or that should not be reloaded or eager loaded.

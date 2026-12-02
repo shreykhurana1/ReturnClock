@@ -55,22 +55,25 @@ Rails.application.configure do
 
   # Keep the built-in flow unavailable until email delivery is configured.
   config.x.password_resets_enabled = false
-  config.x.reminder_emails_enabled = false
 
   # Set host to be used by links generated in mailer templates.
   config.action_mailer.default_url_options = { host: ENV["APP_HOST"], protocol: "https" }
 
-  # Only the manual SMTP test opts in to delivery, for a single message.
+  # Application email requires an explicitly authorized per-message send.
   config.action_mailer.perform_deliveries = false
   config.action_mailer.raise_delivery_errors = true
-  # Action Mailer's debug logger can include message contents.
-  config.action_mailer.logger = nil
 
   gmail_username = ENV.fetch("GMAIL_SMTP_USERNAME", "").strip.downcase
   gmail_app_password = ENV.fetch("GMAIL_SMTP_APP_PASSWORD", "").delete(" ").strip
   from_address = ENV.fetch("MAIL_FROM_ADDRESS", "").strip.downcase
   config.x.gmail_smtp_configured = URI::MailTo::EMAIL_REGEXP.match?(gmail_username) &&
     gmail_app_password.present? && from_address == gmail_username
+  config.x.reminder_email_mode = ENV.fetch("REMINDER_EMAIL_MODE", "off")
+  config.x.reminder_email_pilot_recipients = ENV.fetch("REMINDER_EMAIL_PILOT_RECIPIENTS", "")
+    .split(",").map { |email| email.strip.downcase }.uniq.select { |email| URI::MailTo::EMAIL_REGEXP.match?(email) }
+  config.x.reminder_emails_enabled = config.x.gmail_smtp_configured &&
+    (config.x.reminder_email_mode == "live" ||
+      (config.x.reminder_email_mode == "pilot" && config.x.reminder_email_pilot_recipients.any?))
 
   if config.x.gmail_smtp_configured
     config.action_mailer.default_options = { from: "ReturnClock <#{from_address}>" }

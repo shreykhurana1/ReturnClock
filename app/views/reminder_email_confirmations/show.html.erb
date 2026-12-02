@@ -1,0 +1,16 @@
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
+
+<main class="auth-page auth-form-container" data-controller="reminder-email-confirmation">
+  <h1>Confirm your reminder email</h1>
+  <p data-reminder-email-confirmation-target="instructions">Open the confirmation link from your email to continue.</p>
+  <noscript><p>Enable JavaScript to open the confirmation link.</p></noscript>
+
+  <%= form_with url: reminder_email_confirmation_path, data: { turbo: false, reminder_email_confirmation_target: "form" }, html: { hidden: true } do |form| %>
+    <%= form.hidden_field :token, data: { reminder_email_confirmation_target: "token" } %>
+    <%= form.submit "Confirm email", class: "auth-button auth-submit" %>
+  <% end %>
+
+  <div class="auth-form-links"><p><%= link_to "Account Settings", settings_path(anchor: "alerts") %></p></div>
+</main>

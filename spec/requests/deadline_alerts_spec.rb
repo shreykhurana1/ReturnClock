@@ -50,14 +50,22 @@ RSpec.describe "Deadline alert settings", type: :request do
     expect(user.reload.email_address).to eq("student@example.com")
   end
 
-  it "keeps the setting available but only mentions email when emails are on" do
+  it "defaults to opted out and saves consent independently of lead days" do
     get settings_path
-    expect(response.parsed_body.at_css("#alerts").text).to include("we email you once")
+    expect(response.parsed_body.at_css("#user_email_reminders_opted_in")["checked"]).to be_nil
+    expect(response.parsed_body.at_css("#reminder-email-help").text).to include("registered email")
 
+    patch settings_path, params: { user: { email_reminders_opted_in: "1", reminder_email_verified_address: user.email_address } }
+    expect(user.reload).to have_attributes(email_reminders_opted_in: true, reminder_days_before: 2, reminder_email_verified_address: nil)
+    patch settings_path, params: { user: { email_reminders_opted_in: "0" } }
+    expect(user.reload).not_to be_email_reminders_opted_in
+  end
+
+  it "keeps preferences editable when automatic delivery is paused" do
     allow(Rails.configuration.x).to receive(:reminder_emails_enabled).and_return(false)
     get settings_path
     expect(response.parsed_body.at_css("#alerts select")).to be_present
-    expect(response.parsed_body.at_css("#alerts").text).not_to include("email")
+    expect(response.parsed_body.at_css("#alerts").text).to include("Automatic reminder delivery is currently paused.")
   end
 
   it "turns cards red using the chosen lead time" do
