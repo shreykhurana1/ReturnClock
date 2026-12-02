@@ -55,6 +55,10 @@ class FrontendRegressionsTest < ApplicationSystemTestCase
     within("dialog[open]") do
       assert_selector ".rc-save-summary dd", text: "$0.00"
       assert_no_selector ".rc-live-error", text: /\S/
+      assert_price_prefix_aligned
+      find_field("Item Name").send_keys(:tab)
+      assert_selector "input[name='purchase[price]']:focus"
+      assert_no_selector ".rc-live-error", text: "Item name can't be blank"
 
       fill_in "Item Name", with: "   "
       fill_in "Price", with: "-5"
@@ -72,6 +76,14 @@ class FrontendRegressionsTest < ApplicationSystemTestCase
       assert_selector ".rc-save-summary dd", text: (Date.current + 25).strftime("%B %-d, %Y")
       assert_selector ".rc-save-summary dd", text: "25", exact_text: true
     end
+
+    page.current_window.resize_to(390, 844)
+    visit new_purchase_path
+    assert_no_selector "dialog[open]"
+    assert_price_prefix_aligned
+    find_field("Item Name").send_keys(:tab)
+    assert_selector "input[name='purchase[price]']:focus"
+    assert_no_selector ".rc-live-error", text: "Item name can't be blank"
     assert_equal 0, @user.purchases.count
   end
 
@@ -173,6 +185,7 @@ class FrontendRegressionsTest < ApplicationSystemTestCase
         visit edit_purchase_path(purchase)
         assert_no_selector "dialog"
       end
+      assert_price_prefix_aligned
 
       fill_in "Item Name", with: "Edited textbook"
       fill_in "Price", with: "49.99"
@@ -330,6 +343,19 @@ class FrontendRegressionsTest < ApplicationSystemTestCase
   end
 
   private
+
+  def assert_price_prefix_aligned
+    assert_field "Price", type: "number"
+    assert_selector ".rc-input-prefix > span[aria-hidden='true']", text: "$"
+    delta = page.evaluate_script(<<~JS)
+      (() => {
+        const wrap = document.querySelector(".rc-input-prefix")
+        const center = element => element.getBoundingClientRect().top + element.getBoundingClientRect().height / 2
+        return center(wrap.querySelector("span")) - center(wrap.querySelector("input"))
+      })()
+    JS
+    assert_in_delta 0, delta, 0.5
+  end
 
   def assert_error_focus_and_tab_to(label, message)
     assert_selector "[role='alert']:focus"

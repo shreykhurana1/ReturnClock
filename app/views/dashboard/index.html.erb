@@ -1,6 +1,5 @@
 <main class="rc-page rc-dashboard">
-  <% sample_mode = !Current.user.purchases.exists? %>
-  <% purchases = sample_mode ? sample_purchases(history: false) : @purchases %>
+  <% purchases = @purchases %>
   <% active = purchases.select { |purchase| purchase.status == "active" } %>
 
   <div class="rc-page-heading">
@@ -18,13 +17,14 @@
 
   <%= tag.div(localized_flash(flash[:notice]), class: "rc-alert", role: "status") if flash[:notice] %>
   <%= tag.div(flash[:alert], class: "auth-error", role: "alert") if flash[:alert] %>
-  <%= render "shared/sample_purchases" if sample_mode %>
 
   <section class="rc-section" aria-labelledby="upcoming-purchases">
     <div class="rc-section-heading">
       <div>
         <h2 id="upcoming-purchases"><%= t("ui.upcoming") %></h2>
-        <p><%= t("ui.upcoming_detail") %></p>
+        <% if purchases.any? %>
+          <p><%= t("ui.upcoming_detail") %></p>
+        <% end %>
       </div>
       <span class="rc-small-count"><%= t("ui.record_count", count: purchases.size) %></span>
     </div>
@@ -43,8 +43,13 @@
     <% else %>
       <div class="card rc-empty">
         <span class="rc-empty-icon" aria-hidden="true">▦</span>
-        <h3><%= t("ui.dashboard_empty") %></h3>
-        <p><%= t("ui.dashboard_empty_detail") %></p>
+        <% if Current.user.purchases.exists? %>
+          <h3><%= t("ui.dashboard_empty") %></h3>
+          <p><%= t("ui.dashboard_empty_detail") %></p>
+        <% else %>
+          <h3><%= t("ui.dashboard_first_purchase") %></h3>
+          <p><%= t("ui.dashboard_first_purchase_detail") %></p>
+        <% end %>
       </div>
     <% end %>
   </section>

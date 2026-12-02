@@ -359,7 +359,10 @@ body.rc-body { margin:0; background:var(--rc-bg); color:var(--rc-dark); font-fam
 .rc-form-field .form-control,.rc-form-field .form-select{min-height:42px;border:1px solid #dce3ed;border-radius:7px;font:inherit;font-size:15px;padding:9px 12px;background-color:white;color:#263548;width:100%}
 .rc-form-field .form-control:focus,.rc-form-field .form-select:focus{border-color:#4299e1;outline:3px solid rgba(32,107,196,.13)}
 .rc-form-field input:disabled,.rc-form-field select:disabled{background:#f3f6fb;color:#8291a4;cursor:not-allowed}
-.rc-input-prefix{position:relative}.rc-input-prefix>span{position:absolute;top:13px;left:12px;color:#7f8fa5}.rc-input-prefix input{padding-left:29px!important}
+.rc-input-prefix{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;font-size:15px;line-height:1.4}
+.rc-input-prefix>*{grid-area:1/1}
+.rc-input-prefix>span{justify-self:start;margin-inline-start:12px;z-index:1;color:#7f8fa5;pointer-events:none}
+.rc-body .rc-input-prefix input.form-control{padding-inline-start:29px}
 .rc-policy-modes{display:flex;gap:6px;padding:4px;background:#f2f5fa;border-radius:8px;margin-bottom:18px;max-width:350px}
 .rc-policy-tab{border:0;border-radius:6px;padding:11px 14px;background:transparent;color:#667b92;cursor:pointer;font-size:14px;font-weight:650;flex:1}
 .rc-policy-tab.active,.rc-policy-tab[aria-pressed=true]{background:#fff;color:#206bc4;box-shadow:0 1px 5px rgba(40,62,92,.09)}
@@ -645,6 +648,7 @@ button.rc-card-link {border:0;background:none;padding:0;font-family:inherit;curs
 .rc-body .rc-card-link {display:inline-flex;align-items:center;min-height:36px}
 .rc-body .rc-empty {border:1px dashed #ebcdb4!important;border-radius:14px!important;padding:48px 22px}
 .rc-body .rc-empty h3 {color:var(--rc-ink)}
+.rc-body .rc-empty p {color:var(--rc-subtle)}
 .rc-body .rc-expand summary {min-height:44px;display:flex;align-items:center;justify-content:center;gap:10px}
 .rc-body .rc-filter-row {padding-bottom:4px;gap:10px}
 .rc-body .rc-filter {font-size:14px;font-weight:650;min-height:42px;padding:9px 16px;border-radius:999px;

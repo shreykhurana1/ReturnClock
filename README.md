@@ -61,6 +61,22 @@ bin/rails server
 
 Open http://localhost:3000.
 
+## Return reminders
+
+In **Account Settings → Deadline alerts**, opt into email reminders and confirm
+your registered address from the email link within 30 minutes. You can change
+the lead time or turn reminders off in the same section. In live mode, Solid
+Queue checks eligible purchases hourly using each account's time zone.
+
+`REMINDER_EMAIL_MODE` controls production delivery.
+
+- `off` (default) pauses confirmation and reminder emails.
+- `pilot` limits confirmation emails to `REMINDER_EMAIL_PILOT_RECIPIENTS` and pauses scheduled delivery. Use `bin/rails reminders:preview` for a dry run. The one-message `bin/rails reminders:pilot` task requires `REMINDER_PILOT_RECIPIENT`, `REMINDER_PILOT_PURCHASE_ID`, and `CONFIRM_REMINDER_PILOT`.
+- `live` allows confirmation emails and scheduled reminders for verified, opted-in accounts.
+
+Heroku also uses `GMAIL_SMTP_USERNAME`, `GMAIL_SMTP_APP_PASSWORD`,
+`MAIL_FROM_ADDRESS`, `APP_HOST`, and `SOLID_QUEUE_IN_PUMA`.
+
 ## Tests
 
 ```bash

@@ -1,6 +1,5 @@
 <main class="rc-page rc-history" data-controller="rc-purchase-filter">
-  <% sample_mode = !Current.user.purchases.exists? %>
-  <% purchases = sample_mode ? sample_purchases(history: true) : @purchases %>
+  <% purchases = @purchases %>
 
   <div class="rc-page-heading">
     <div>
@@ -11,7 +10,6 @@
   </div>
   <%= tag.div(localized_flash(flash[:notice]), class: "rc-alert", role: "status") if flash[:notice] %>
   <%= tag.div(flash[:alert], class: "auth-error", role: "alert") if flash[:alert] %>
-  <%= render "shared/sample_purchases" if sample_mode %>
 
   <div class="rc-stat-grid" role="group" aria-label="History overview">
     <div class="card rc-stat">

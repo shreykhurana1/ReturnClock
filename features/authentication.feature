@@ -9,7 +9,7 @@ Feature: Manage access to ReturnClock
     And I sign up with email "new@example.com" and password "Password1!"
     Then I should see the "Dashboard" heading
     And I should see "Account created successfully!" in the main content
-    And I should see "Demo preview" in the main content
+    And I should see "No purchases yet." in the main content
 
   Scenario: Reject signup when password confirmation does not match
     Given I visit the landing page
@@ -84,7 +84,7 @@ Feature: Manage access to ReturnClock
     Then I should see the "Sign In" heading
     When I sign in with email "student@example.com" and password "Password1!"
     Then I should see the "History" heading
-    And I should see "Demo preview" in the main content
+    And I should see "No history yet." in the main content
     When I follow "Dashboard"
     Then I should see the "Dashboard" heading
 

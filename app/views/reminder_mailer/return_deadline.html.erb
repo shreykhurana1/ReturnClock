@@ -1,2 +1,9 @@
-<p><strong><%= @purchase.item_name %></strong><%= " from #{@store_name}" if @store_name %> must be returned by <%= @deadline %>.</p>
-<p><%= link_to "Open ReturnClock", dashboard_url %> to keep it, start the return, or update its status.</p>
+<%= render "layouts/reminder_email", title: "Return deadline reminder" do %>
+  <p style="margin:0 0 16px;">Return <strong><%= @purchase.item_name %></strong> to <strong><%= @store_name %></strong> by <strong><%= @deadline %></strong>.</p>
+  <p style="margin:0 0 16px;"><%= link_to "View your purchases", dashboard_url, style: "font-weight:bold;color:#963b16;text-decoration:underline;" %></p>
+  <p style="margin:0 0 20px;">After you return the item or decide to keep it, you can update its status in ReturnClock.</p>
+  <p style="margin:0;padding-top:16px;border-top:1px solid #ead8c8;font-size:14px;color:#526173;">
+    You received this email because you opted into return reminders. Manage or turn them off in
+    <%= link_to "Account Settings", settings_url(anchor: "alerts"), style: "color:#963b16;text-decoration:underline;" %>.
+  </p>
+<% end %>

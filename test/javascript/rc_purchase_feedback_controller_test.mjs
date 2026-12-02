@@ -51,6 +51,17 @@ test("starts quiet: no errors before the shopper touches a field, and a blank pr
   assert.equal(controller.daysLeftTarget.textContent, "—")
 })
 
+test("moving focus away from an unedited item name leaves validation quiet", () => {
+  const controller = build()
+  const target = { name: "purchase[item_name]" }
+  controller.refresh({ type: "focusout", target })
+  assert.equal(message(controller, "item_name"), "")
+  assert.equal(controller.itemNameTarget.getAttribute("aria-invalid"), null)
+
+  controller.refresh({ type: "input", target })
+  assert.equal(message(controller, "item_name"), "Item name can't be blank")
+})
+
 test("reports the server's validation messages for a field once it has been used", () => {
   const controller = build({ values: { item: "  ", price: "-1" } })
   controller.refresh({ target: { name: "purchase[item_name]" } })

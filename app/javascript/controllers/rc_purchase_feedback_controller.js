@@ -14,10 +14,10 @@ export default class extends Controller {
     this.render()
   }
 
-  // Errors only show for fields the shopper has already used, so a fresh form starts quiet.
+  // A modal can focus Item Name automatically. Leaving it without editing should stay quiet.
   refresh(event) {
     const field = event.target.name?.match(/\[(\w+)\]$/)?.[1]
-    if (field) this.touched.add(field)
+    if (field && (field !== "item_name" || event.type !== "focusout")) this.touched.add(field)
     this.render()
   }
 

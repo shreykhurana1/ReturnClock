@@ -157,14 +157,4 @@ RSpec.describe "Read-only purchase pages", type: :request do
       expect(response).to have_http_status(:not_found)
     end
   end
-
-  it "renders a demo for empty accounts without creating purchases" do
-    sign_in
-    expect do
-      get dashboard_path
-      expect(response.body).to include("Demo preview")
-      get history_path
-      expect(response.body).to include("Demo preview")
-    end.not_to change(Purchase, :count)
-  end
 end
