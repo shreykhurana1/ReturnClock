@@ -15,10 +15,6 @@ When("I add a purchase named {string} costing {string} purchased today") do |nam
   click_button "Add Purchase"
 end
 
-Then("the purchase should have a return deadline {int} days from today") do |days|
-  expect(page).to have_selector(".purchase-card time[datetime='#{(Date.current + days).iso8601}']")
-end
-
 When("I choose purchase status {string}") do |status|
   select status, from: "Status"
 end

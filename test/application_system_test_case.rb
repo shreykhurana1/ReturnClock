@@ -17,4 +17,17 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   ensure
     super
   end
+
+  private
+
+  def assert_only_first_party_resources
+    external_resources = page.evaluate_script(<<~JS)
+      (() => {
+        const loaded = performance.getEntriesByType("resource").map(({ name }) => name)
+        const linked = Array.from(document.querySelectorAll("link[href], [src]"), (element) => element.href || element.src)
+        return [...new Set([...loaded, ...linked])].filter((url) => new URL(url).origin !== window.location.origin)
+      })()
+    JS
+    assert_empty external_resources
+  end
 end

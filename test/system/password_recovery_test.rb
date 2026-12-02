@@ -62,12 +62,4 @@ class PasswordRecoveryTest < ApplicationSystemTestCase
     assert_operator viewport_width, :<=, 390
     assert_operator content_width, :<=, viewport_width
   end
-
-  def assert_only_first_party_resources
-    external_resources = page.evaluate_script(<<~JS)
-      performance.getEntriesByType("resource").map(({ name }) => name)
-        .filter((name) => new URL(name).origin !== window.location.origin)
-    JS
-    assert_empty external_resources
-  end
 end

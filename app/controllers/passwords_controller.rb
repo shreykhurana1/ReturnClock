@@ -1,17 +1,7 @@
 class PasswordsController < ApplicationController
   allow_unauthenticated_access
-  layout "password_reset", only: %i[ edit update ]
+  secure_email_link_page :edit, :update
   prepend_before_action :prepare_password_reset_response
-  content_security_policy only: %i[ edit update ] do |policy|
-    request.content_security_policy_nonce_generator = ->(_) { SecureRandom.base64(16) }
-    policy.default_src :self
-    policy.script_src :self
-    policy.style_src :self
-    policy.object_src :none
-    policy.base_uri :none
-    policy.form_action :self
-    policy.frame_ancestors :none
-  end
   rate_limit to: 10, within: 3.minutes, name: "request", only: :create,
     with: -> { show_reset_request_confirmation }
   rate_limit to: 10, within: 3.minutes, name: "reset", only: :update,
