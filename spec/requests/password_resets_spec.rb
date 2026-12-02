@@ -11,16 +11,14 @@ RSpec.describe "Password recovery", type: :request do
   end
 
   it "gives known and unknown addresses the same response and queues the same work" do
-    messages = [ " RECOVERY@example.com ", "unknown@example.com" ].map do |address|
+    [ " RECOVERY@example.com ", "unknown@example.com" ].each do |address|
       expect { post passwords_path, params: { email_address: address } }
         .to have_enqueued_job(PasswordResetJob).with(address.strip.downcase, completed: false)
       expect(response).to have_http_status(:see_other)
       expect(response).to redirect_to(new_session_path)
       follow_redirect!
-      response.parsed_body.at_css("main [role='status']").text
+      expect_reset_request_banner
     end
-
-    expect(messages).to eq([ "If this address can receive a password reset email, instructions will be sent." ] * 2)
   end
 
   it "limits reset requests and reset submissions independently" do
@@ -31,7 +29,10 @@ RSpec.describe "Password recovery", type: :request do
 
     expect { post passwords_path, params: { email_address: user.email_address } }
       .not_to have_enqueued_job(PasswordResetJob)
-    expect(response).to redirect_to(new_password_path)
+    expect(response).to have_http_status(:see_other)
+    expect(response).to redirect_to(new_session_path)
+    follow_redirect!
+    expect_reset_request_banner
     expect { submit_reset }.not_to change { user.reload.password_digest }
     expect(response).to redirect_to(new_password_path)
   end
@@ -67,9 +68,31 @@ RSpec.describe "Password recovery", type: :request do
         expect(response).to have_http_status(:see_other)
         expect(response).to redirect_to(new_session_path)
         follow_redirect!
-        expect(response.parsed_body.at_css("main [role='status']").text)
-          .to eq("If this address can receive a password reset email, instructions will be sent.")
+        expect_reset_request_banner
       end
+    end
+  end
+
+  it "keeps the cooldown after a successful reset and accepts a new request once it expires" do
+    allow(Rails).to receive(:cache).and_return(SolidCache::Store.new(namespace: "recovery-after-reset-spec"))
+    address = user.email_address
+
+    travel_to Time.utc(2026, 12, 2, 12) do
+      expect { post passwords_path, params: { email_address: address } }
+        .to have_enqueued_job(PasswordResetJob).with(address, completed: false)
+
+      travel 1.minute
+      submit_reset
+      expect(response).to redirect_to(new_session_path)
+      expect(user.reload.authenticate(new_password)).to eq(user)
+
+      expect { post passwords_path, params: { email_address: address } }.not_to have_enqueued_job(PasswordResetJob)
+      follow_redirect!
+      expect_reset_request_banner
+
+      travel 4.minutes + 1.second
+      expect { post passwords_path, params: { email_address: address } }
+        .to have_enqueued_job(PasswordResetJob).with(address, completed: false)
     end
   end
 
@@ -83,6 +106,7 @@ RSpec.describe "Password recovery", type: :request do
     form = response.parsed_body.at_css("form[action='#{reset_passwords_path}']")
     expect(form.at_css("input[name='token']")["value"]).to be_blank
     expect(form).to have_attribute("hidden")
+    expect(response.parsed_body.at_css("a[href='#{new_password_path}']").text).to eq("Request a new reset link")
   end
 
   it "serves only first-party resources on both reset form responses" do
@@ -198,6 +222,7 @@ RSpec.describe "Password recovery", type: :request do
       expect(response).to redirect_to(new_password_path)
       follow_redirect!
       expect(response.parsed_body.at_css("[role='alert']").text).to include("invalid or has expired")
+      expect(response.parsed_body.at_css("form[action='#{passwords_path}'] input[type='email']")).to be_present
       expect(user.sessions.count).to eq(1)
     end
   end
@@ -222,6 +247,15 @@ RSpec.describe "Password recovery", type: :request do
     expect(user.reload.authenticate(new_password)).to eq(user)
   ensure
     PasswordsController.allow_forgery_protection = prior_protection
+  end
+
+  def expect_reset_request_banner
+    banner = response.parsed_body.at_css("main #password-reset-request-status[role='status']")
+    expect(banner.at_css("h2").text).to eq("Check your email")
+    expect(banner.css("p").map(&:text)).to eq([
+      "If an account exists for that address, password-reset instructions will be sent when permitted by our security limits.",
+      "Check your inbox and spam folder."
+    ])
   end
 
   def expect_first_party_reset_page

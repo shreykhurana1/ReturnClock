@@ -8,17 +8,21 @@ class PasswordRecoveryTest < ApplicationSystemTestCase
     PasswordsController.allow_forgery_protection = true
     ActionMailer::Base.deliveries.clear
     user = User.create!(email_address: "browser-recovery@example.com", password: "Password1!")
+    page.current_window.resize_to(390, 844)
     visit new_session_path
     click_link "Forgot password?"
     fill_in "Email", with: user.email_address
     perform_enqueued_jobs do
       click_button "Email reset instructions"
-      assert_text "If this address can receive a password reset email"
+      assert_selector "#password-reset-request-status[role='status']:focus h2", text: "Check your email"
+      assert_selector "#password-reset-request-status p", text: "Check your inbox and spam folder."
     end
+    assert_fits_mobile_viewport
 
     message = ActionMailer::Base.deliveries.last
     assert_equal [ user.email_address ], message.to
     url = URI.parse(Nokogiri::HTML(message.html_part.body.decoded).at_css("a")["href"])
+    page.current_window.resize_to(1400, 1000)
     visit "#{url.path}##{url.fragment}"
     assert_selector "main h1", text: "Choose a new password"
     assert_field "New password"
@@ -35,9 +39,7 @@ class PasswordRecoveryTest < ApplicationSystemTestCase
     assert_field "New password", with: ""
     assert_field "Confirm new password", with: ""
     assert_only_first_party_resources
-    content_width, viewport_width = page.evaluate_script("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
-    assert_operator viewport_width, :<=, 390
-    assert_operator content_width, :<=, viewport_width, "Reset form overflows the mobile viewport"
+    assert_fits_mobile_viewport
 
     fill_in "New password", with: "Replacement1!", exact: true
     fill_in "Confirm new password", with: "Replacement1!"
@@ -54,6 +56,12 @@ class PasswordRecoveryTest < ApplicationSystemTestCase
   end
 
   private
+
+  def assert_fits_mobile_viewport
+    content_width, viewport_width = page.evaluate_script("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+    assert_operator viewport_width, :<=, 390
+    assert_operator content_width, :<=, viewport_width
+  end
 
   def assert_only_first_party_resources
     external_resources = page.evaluate_script(<<~JS)

@@ -13,7 +13,7 @@ class PasswordsController < ApplicationController
     policy.frame_ancestors :none
   end
   rate_limit to: 10, within: 3.minutes, name: "request", only: :create,
-    with: -> { redirect_to new_password_path, alert: "Please wait before requesting another link.", status: :see_other }
+    with: -> { show_reset_request_confirmation }
   rate_limit to: 10, within: 3.minutes, name: "reset", only: :update,
     with: -> { redirect_to new_password_path, alert: "Please wait before trying again.", status: :see_other }
 
@@ -26,8 +26,7 @@ class PasswordsController < ApplicationController
       PasswordResetJob.request(email)
     end
 
-    redirect_to new_session_path, notice: "If this address can receive a password reset email, instructions will be sent.",
-      status: :see_other
+    show_reset_request_confirmation
   end
 
   def edit
@@ -64,6 +63,11 @@ class PasswordsController < ApplicationController
   end
 
   private
+
+  def show_reset_request_confirmation
+    flash[:password_reset_requested] = true
+    redirect_to new_session_path, status: :see_other
+  end
 
   def prepare_password_reset_response
     response.headers["Cache-Control"] = "no-store"
