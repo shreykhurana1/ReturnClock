@@ -43,7 +43,7 @@
         <div class="rc-setting-head">
           <div>
             <h2 id="rc-alerts-heading"><%= t("ui.deadline_alerts") %></h2>
-            <p><%= Rails.configuration.x.reminder_emails_enabled ? t("ui.deadline_alerts_intro_email") : t("ui.deadline_alerts_intro") %></p>
+            <p><%= t("ui.deadline_alerts_intro") %></p>
           </div>
         </div>
         <%= form_with model: Current.user, url: settings_path, method: :patch, class: "rc-setting-field" do |form| %>
@@ -58,7 +58,23 @@
           <%= form.label :time_zone, t("ui.time_zone") %>
           <%= form.time_zone_select :time_zone, nil, {}, class: "form-select" %>
           <small><%= t("ui.time_zone_intro") %></small>
+          <div class="form-check">
+            <%= form.check_box :email_reminders_opted_in, class: "form-check-input", aria: { describedby: "reminder-email-help" } %>
+            <%= form.label :email_reminders_opted_in, "Email me return deadline reminders", class: "form-check-label" %>
+          </div>
+          <small id="reminder-email-help">Reminders go to your registered email after you confirm it. You can turn them off at any time.</small>
+          <% if Current.user.reminder_email_verified? %>
+            <small>Your registered email is verified for reminders.</small>
+          <% elsif Current.user.email_reminders_opted_in? && ReminderEmailConfirmation.sending_allowed?(Current.user) %>
+            <small>Check your inbox for a link to confirm your registered email.</small>
+          <% end %>
+          <% if Rails.configuration.x.reminder_email_mode != "live" || !Rails.configuration.x.reminder_emails_enabled %>
+            <small>Automatic reminder delivery is currently paused.</small>
+          <% end %>
           <%= form.submit t("ui.save_settings"), class: "rc-btn rc-btn-primary rc-btn-small" %>
+        <% end %>
+        <% if Current.user.email_reminders_opted_in? && !Current.user.reminder_email_verified? && ReminderEmailConfirmation.sending_allowed?(Current.user) %>
+          <%= button_to "Send confirmation email", request_reminder_email_confirmation_path, class: "rc-btn rc-btn-outline rc-btn-small" %>
         <% end %>
       </section>
 

@@ -9,6 +9,9 @@ Rails.application.routes.draw do
   get "settings", to: "settings#show"
   patch "settings", to: "settings#update"
   patch "settings/password", to: "account_passwords#update", as: :settings_password
+  post "settings/reminder-email", to: "reminder_email_confirmations#create", as: :request_reminder_email_confirmation
+  get "reminder-email/confirm", to: "reminder_email_confirmations#show", as: :reminder_email_confirmation
+  post "reminder-email/confirm", to: "reminder_email_confirmations#confirm"
   resource :sign_up, only: [ :show, :create ]
   resources :store_policies, only: [ :index, :new, :create, :edit, :update, :destroy ] do
     match :from_purchase, on: :collection, via: [ :post, :patch ]

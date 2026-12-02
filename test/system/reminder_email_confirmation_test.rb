@@ -1,0 +1,41 @@
+require "application_system_test_case"
+
+class ReminderEmailConfirmationTest < ApplicationSystemTestCase
+  include ActiveJob::TestHelper
+
+  test "a new user opts in and confirms their address using the emailed link" do
+    controller = ReminderEmailConfirmationsController
+    original_protection = controller.allow_forgery_protection
+    controller.allow_forgery_protection = true
+    email = "browser-confirmation@example.com"
+    ActionMailer::Base.deliveries.clear
+    visit sign_up_path
+    fill_in "Email", with: email
+    fill_in "Password", with: "Password1!", exact: true
+    fill_in "Confirm Password", with: "Password1!"
+    click_button "Create Account"
+    assert_selector "main h1", text: "Dashboard"
+
+    visit settings_path(anchor: "alerts")
+    assert_unchecked_field "Email me return deadline reminders"
+    check "Email me return deadline reminders"
+    perform_enqueued_jobs do
+      click_button "Save settings"
+      assert_text "Confirmation email requested."
+    end
+
+    message = ActionMailer::Base.deliveries.sole
+    assert_equal [ email ], message.to
+    link = URI.parse(Nokogiri::HTML(message.html_part.body.decoded).at_css("a")["href"])
+    visit "#{link.path}##{link.fragment}"
+    assert_button "Confirm email"
+    assert_equal "", page.evaluate_script("window.location.hash")
+    assert_no_text "Your registered email is verified for reminders."
+    click_button "Confirm email"
+    assert_text "Your email is confirmed for ReturnClock reminders."
+    assert_text "Your registered email is verified for reminders."
+    assert_checked_field "Email me return deadline reminders"
+  ensure
+    controller.allow_forgery_protection = original_protection
+  end
+end

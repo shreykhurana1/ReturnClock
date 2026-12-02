@@ -8,6 +8,10 @@ class User < ApplicationRecord
 
   normalizes :email_address, with: ->(e) { e.strip.downcase }
 
+  generates_token_for :reminder_email_confirmation, expires_in: 30.minutes do
+    [ Digest::SHA256.hexdigest(email_address), reminder_email_verified?, reminder_confirmation_requested_at&.utc&.iso8601(6) ]
+  end
+
   validates :reminder_days_before, inclusion: { in: REMINDER_OPTIONS.values }
   validates :time_zone, inclusion: { in: ActiveSupport::TimeZone.all.map(&:name) }
 
@@ -21,6 +25,10 @@ class User < ApplicationRecord
             if: -> { password.present? }
 
   validate :password_requirements, if: -> { password.present? }
+
+  def reminder_email_verified?
+    reminder_email_verified_address == email_address
+  end
 
   private
 

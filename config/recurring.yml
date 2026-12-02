@@ -16,4 +16,4 @@ production:
   return_reminders:
     class: ReminderJob
     queue: default
-    schedule: every day at 8am
+    schedule: every hour at minute 0

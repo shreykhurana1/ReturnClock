@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_24_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_01_180100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -30,6 +30,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_120000) do
     t.index ["store_policy_id"], name: "index_purchases_on_store_policy_id"
     t.index ["user_id"], name: "index_purchases_on_user_id"
     t.check_constraint "price >= 0::numeric", name: "purchases_price_non_negative"
+  end
+
+  create_table "reminder_deliveries", force: :cascade do |t|
+    t.bigint "purchase_id", null: false
+    t.date "return_by", null: false
+    t.string "state", default: "pending", null: false
+    t.integer "attempts", default: 0, null: false
+    t.datetime "retry_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["purchase_id", "return_by"], name: "index_reminder_deliveries_on_purchase_id_and_return_by", unique: true
   end
 
   create_table "sessions", force: :cascade do |t|
@@ -229,11 +240,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_120000) do
     t.datetime "updated_at", null: false
     t.integer "reminder_days_before", default: 2, null: false
     t.string "time_zone", default: "UTC", null: false
+    t.boolean "email_reminders_opted_in", default: false, null: false
+    t.string "reminder_email_verified_address"
+    t.datetime "reminder_confirmation_requested_at"
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
   end
 
   add_foreign_key "purchases", "store_policies"
   add_foreign_key "purchases", "users"
+  add_foreign_key "reminder_deliveries", "purchases", on_delete: :cascade
   add_foreign_key "sessions", "users"
   add_foreign_key "solid_queue_batch_executions", "solid_queue_batches", column: "batch_id", on_delete: :cascade
   add_foreign_key "solid_queue_batch_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
