@@ -53,9 +53,6 @@ Rails.application.configure do
   config.active_job.queue_adapter = :solid_queue
   # Solid Queue inherits the application's primary database connection.
 
-  # Keep the built-in flow unavailable until email delivery is configured.
-  config.x.password_resets_enabled = false
-
   # Set host to be used by links generated in mailer templates.
   config.action_mailer.default_url_options = { host: ENV["APP_HOST"], protocol: "https" }
 
@@ -68,6 +65,17 @@ Rails.application.configure do
   from_address = ENV.fetch("MAIL_FROM_ADDRESS", "").strip.downcase
   config.x.gmail_smtp_configured = URI::MailTo::EMAIL_REGEXP.match?(gmail_username) &&
     gmail_app_password.present? && from_address == gmail_username
+
+  # An unset allowlist allows public recovery. A configured empty list fails closed.
+  config.x.password_reset_allowed_recipients = ENV["PASSWORD_RESET_ALLOWED_RECIPIENTS"]&.split(",")&.filter_map do |value|
+    email = value.strip.downcase
+    email if URI::MailTo::EMAIL_REGEXP.match?(email)
+  end
+  config.x.password_resets_enabled = ENV["PASSWORD_RESETS_ENABLED"] == "true" &&
+    config.x.gmail_smtp_configured &&
+    ENV["APP_HOST"].to_s.match?(/\A[a-z0-9-]+(?:\.[a-z0-9-]+)+\z/i) &&
+    config.x.password_reset_allowed_recipients != []
+
   config.x.reminder_email_mode = ENV.fetch("REMINDER_EMAIL_MODE", "off")
   config.x.reminder_email_pilot_recipients = ENV.fetch("REMINDER_EMAIL_PILOT_RECIPIENTS", "")
     .split(",").map { |email| email.strip.downcase }.uniq.select { |email| URI::MailTo::EMAIL_REGEXP.match?(email) }
