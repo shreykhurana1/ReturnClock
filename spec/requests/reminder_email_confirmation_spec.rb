@@ -40,7 +40,13 @@ RSpec.describe "Self-service reminder email confirmation", type: :request do
     mail = ActionMailer::Base.deliveries.sole
     expect(mail.to).to eq([ user.email_address ])
     expect(mail.subject).to eq("Confirm your ReturnClock reminder email")
-    expect(mail.text_part.body.decoded).to include(email_link.to_s, "30 minutes")
+    text = mail.text_part.body.decoded
+    html = Nokogiri::HTML(mail.html_part.body.decoded)
+    [ text, html.text ].each do |body|
+      expect(body).to include("send reminders to the right inbox", "Confirm email", "30 minutes", "can only be used once")
+    end
+    expect(text).to include(email_link.to_s)
+    expect(html.at_css("a").text).to eq("Open the email confirmation page")
     expect(mail.encoded).not_to include("Private Shop", "Private Item")
     expect(email_link.path).to eq(reminder_email_confirmation_path)
     expect(email_link.query).to be_nil

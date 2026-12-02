@@ -216,7 +216,7 @@ RSpec.describe "Purchase management", type: :request do
       follow_redirect!
       expect(response.body).to include("Purchase deleted.")
       expect(card_names).to be_empty
-      expect(response.parsed_body.at_css(".rc-sample-notice").text).to include("Demo preview")
+      expect(response.parsed_body.at_css(".rc-empty h3").text).to eq("No history yet.")
     end
   end
 end

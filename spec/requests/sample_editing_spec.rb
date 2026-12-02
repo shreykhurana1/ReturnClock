@@ -5,13 +5,10 @@ RSpec.describe "Editing sample purchase templates", type: :request do
 
   before { post session_path, params: { email_address: user.email_address, password: "Password1!" } }
 
-  [ "/dashboard", "/history" ].each do |path|
-    it "opens a prefilled sample from #{path} without saving on GET" do
+  [ "Wireless Headphones", "Bluetooth Speaker" ].each do |name|
+    it "opens a bookmarked #{name} sample without saving on GET" do
       expect do
-        get path
-        card = response.parsed_body.at_css(".purchase-card")
-        name = card.at_css("h2").text
-        get card.at_css(".rc-card-actions a")["href"]
+        get new_purchase_path(sample: name)
         expect(response).to have_http_status(:ok)
         html = response.parsed_body
         expect(html.at_css("h1").text).to eq("Edit Sample Purchase")
@@ -50,7 +47,7 @@ RSpec.describe "Editing sample purchase templates", type: :request do
     follow_redirect!
     get history_path
     expect(response.parsed_body.at_css(".purchase-card[data-sample='false'] h2").text).to eq("My Edited Headphones")
-    expect(response.parsed_body.css(".rc-sample-notice")).to be_empty
+    expect(response.parsed_body.css(".purchase-card[data-sample='true']")).to be_empty
   end
 
   it "ignores unknown samples and never selects another user's policy" do

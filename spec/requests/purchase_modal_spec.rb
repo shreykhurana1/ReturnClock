@@ -23,11 +23,13 @@ RSpec.describe "Purchase editor dialog", type: :request do
     end
   end
 
-  it "targets the shared dialog from Add Purchase and sample Edit" do
+  it "targets the shared dialog from Add Purchase and the saved purchase's Edit and Delete links" do
+    purchase = user.purchases.create!(item_name: "Notebook", price: 20, purchase_date: Date.current, store_policy: policy)
     get dashboard_path
     html = response.parsed_body
     expect(html.at_css("main a[href='#{new_purchase_path}']")["data-turbo-frame"]).to eq("purchase_editor")
-    expect(html.css(".purchase-card .rc-card-actions a").map { |link| link["data-turbo-frame"] }.uniq).to eq([ "purchase_editor" ])
+    links = html.css(".purchase-card .rc-card-actions a").to_h { |link| [ link["href"], link["data-turbo-frame"] ] }
+    expect(links).to eq(edit_purchase_path(purchase) => "purchase_editor", confirm_delete_purchase_path(purchase) => "purchase_editor")
     expect(html.css("dialog.rc-purchase-modal turbo-frame#purchase_editor").size).to eq(1)
     expect(html.css("dialog[open]")).to be_empty
   end

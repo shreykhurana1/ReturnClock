@@ -27,12 +27,11 @@ RSpec.describe "Integrated purchase interactions", type: :request do
     expect(html.css("dialog[open], [data-action^='rc-purchase-preview#']")).to be_empty
   end
 
-  it "offers editable demo templates without writing on page views" do
+  it "keeps the Add Purchase dialog available on an empty dashboard without writing records" do
     expect { get dashboard_path }.not_to change(Purchase, :count)
     html = response.parsed_body
     expect(html.at_css("main a[href='#{new_purchase_path}']")).to be_present
-    expect(html.css(".purchase-card").size).to eq(7)
-    expect(html.css(".purchase-card .rc-card-actions a").size).to eq(7)
-    expect(html.css(".purchase-card .rc-card-actions form, .purchase-card .rc-card-actions details, dialog[open]")).to be_empty
+    expect(html.css(".purchase-card, dialog[open], [data-action^='rc-purchase-preview#']")).to be_empty
+    expect(html.css("dialog.rc-purchase-modal turbo-frame#purchase_editor").size).to eq(1)
   end
 end

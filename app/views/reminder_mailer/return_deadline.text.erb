@@ -1,3 +1,12 @@
-<%= @purchase.item_name %><%= " from #{@store_name}" if @store_name %> must be returned by <%= @deadline %>.
+ReturnClock
+Return deadline reminder
 
-Open ReturnClock to keep it, start the return, or update its status: <%= dashboard_url %>
+Return <%= @purchase.item_name %> to <%= @store_name %> by <%= @deadline %>.
+
+View your purchases
+<%= dashboard_url %>
+
+After you return the item or decide to keep it, you can update its status in ReturnClock.
+
+You received this email because you opted into return reminders. Manage or turn them off in Account Settings.
+<%= settings_url(anchor: "alerts") %>

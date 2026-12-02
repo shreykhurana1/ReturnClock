@@ -13,12 +13,18 @@ RSpec.describe ReminderMailer, type: :mailer do
     expect(mail.subject).to eq("Return Jacket to Target by Dec 30, 2026")
   end
 
-  it "names the item, store and deadline and links to the dashboard in both formats" do
-    text = mail.text_part.body.to_s
-    html = mail.html_part.body.to_s
-    expect(text).to include("Jacket from Target must be returned by Dec 30, 2026.", dashboard_url)
-    expect(html).to include("<strong>Jacket</strong> from Target must be returned by Dec 30, 2026.")
-    expect(Nokogiri::HTML(html).at_css("a[href='#{dashboard_url}']").text).to eq("Open ReturnClock")
+  it "includes the exact deadline, status guidance and reminder settings in both formats" do
+    text = mail.text_part.body.decoded
+    html = Nokogiri::HTML(mail.html_part.body.decoded)
+    settings_link = settings_url(anchor: "alerts")
+    [ text, html.text ].each do |body|
+      expect(body).to include("Return Jacket to Target by Dec 30, 2026.", "View your purchases", "Account Settings",
+        "After you return the item or decide to keep it, you can update its status", "you opted into return reminders")
+    end
+    expect(text).to include(dashboard_url, settings_link)
+    expect(html.css("a").to_h { |link| [ link.text, link["href"] ] }).to eq(
+      "View your purchases" => dashboard_url, "Account Settings" => settings_link
+    )
   end
 
   it "escapes markup in the item name" do
