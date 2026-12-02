@@ -13,6 +13,7 @@ module ReturnClock
 
     # Production disables this until a real email provider is configured.
     config.x.password_resets_enabled = true
+    config.x.password_reset_allowed_recipients = nil
     # Production disables this until a real email provider is configured.
     config.x.reminder_emails_enabled = true
     config.x.reminder_email_mode = "live"
