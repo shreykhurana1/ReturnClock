@@ -11,6 +11,7 @@ class PasswordRecoveryTest < ApplicationSystemTestCase
     page.current_window.resize_to(390, 844)
     visit new_session_path
     click_link "Forgot password?"
+    assert_selector "form[action='#{passwords_path}'] input[type='email']"
     fill_in "Email", with: user.email_address
     perform_enqueued_jobs do
       click_button "Email reset instructions"
