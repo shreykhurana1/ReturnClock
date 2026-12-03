@@ -237,16 +237,16 @@ class FrontendRegressionsTest < ApplicationSystemTestCase
       find("summary[aria-label='Profile menu']").click
       click_link "Account Settings"
     end
-    within(".rc-settings-nav") do
-      click_link "Account security"
-      assert_selector "a[href='#security'][aria-current='location'].active"
-      click_link "Account details"
-      assert_selector "a[href='#account'][aria-current='location'].active"
-    end
+    # Turbo can replace the Settings navigation after Stimulus highlights the clicked link.
+    settings_nav = "html:not([aria-busy='true']) .rc-settings-nav"
+    find("#{settings_nav} a[href='#security']", exact_text: "Account security").click
+    assert_selector "#{settings_nav} a[href='#security'][aria-current='location'].active"
+    find("#{settings_nav} a[href='#account']", exact_text: "Account details").click
+    assert_selector "#{settings_nav} a[href='#account'][aria-current='location'].active"
     page.go_back
-    assert_selector ".rc-settings-nav a[href='#security'][aria-current='location'].active"
+    assert_selector "#{settings_nav} a[href='#security'][aria-current='location'].active"
     page.go_forward
-    assert_selector ".rc-settings-nav a[href='#account'][aria-current='location'].active"
+    assert_selector "#{settings_nav} a[href='#account'][aria-current='location'].active"
   end
 
   test "card quick actions walk a purchase through the return and move it to history" do
