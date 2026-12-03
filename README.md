@@ -1,13 +1,13 @@
 # ReturnClock
 
-ReturnClock helps shoppers manage purchases, store-specific return policies, deadlines, return and refund statuses, and purchase history. It was built for Columbia University’s Fall 2026 W4152 Engineering Software-as-a-Service course.
+ReturnClock is a Ruby on Rails website for tracking purchases and return deadlines. Users can save store-specific return policies, manage returns and refunds, and view their purchase history.
 
 - Live website: [ReturnClock](https://returnclock-a408217a60ef.herokuapp.com/)
 - GitHub: [shreykhurana1/ReturnClock](https://github.com/shreykhurana1/ReturnClock)
 
 ## Team Members
 
-| Name | Columbia UNI |
+| Name | UNI |
 | --- | --- |
 | Shrey Khurana | `sk5662` |
 | Ryan Shi | `rs4669` |
@@ -30,7 +30,7 @@ Ruby on Rails 8.1.4.1, PostgreSQL, Hotwire (Turbo and Stimulus), Action Mailer, 
 
 ## Local Setup
 
-Use Ruby **3.3.14** and Bundler **2.5.22**. Use PostgreSQL **18** to match local testing, and install Git and libvips from your platform’s package manager.
+Use Ruby **3.3.14** and Bundler **2.5.22**. Use PostgreSQL **18** to match local testing, and install Git and libvips from your platform's package manager.
 
 **macOS with Homebrew**
 
@@ -91,7 +91,7 @@ node --test test/javascript/*_test.mjs
 
 ## Email Features
 
-ReturnClock supports optional return-deadline reminders and password recovery through Action Mailer and Solid Queue. Reminder emails require users to opt in and verify their email addresses. Outbound email requires SMTP configuration, but the core application can be run locally without it.
+ReturnClock uses Action Mailer and Solid Queue for automated return-deadline reminders and password recovery. Users can opt into reminders, verify their email addresses, and choose how far in advance to receive notifications.
 
 ## References / Acknowledgments
 
