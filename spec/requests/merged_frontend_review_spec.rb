@@ -39,6 +39,8 @@ RSpec.describe "Merged frontend workflow safeguards", type: :request do
     end
     expired_select = html.at_css("[data-status='expired'] .rc-status-mini-form select")
     expect(expired_select.at_css("option[selected]")["value"]).to eq("active")
+    expect(html.at_css("[data-status='expired'] .rc-saved-status strong").text).to eq("Active")
+    expect(html.at_css("[data-status='expired'] .rc-saved-status").text).to include("Expired means the return deadline has passed.")
 
     get dashboard_path
     expect(response.parsed_body.css(".purchase-card").map { |card| card["data-status"] })

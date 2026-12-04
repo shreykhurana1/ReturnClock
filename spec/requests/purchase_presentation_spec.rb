@@ -19,7 +19,8 @@ RSpec.describe "Dashboard cards and History summaries", type: :request do
     card = response.parsed_body.at_css(".purchase-card")
     expect(card.at_css("h2").text).to eq("Notebook")
     expect(card.css("dd").size).to eq(4)
-    expect(card.css("dt").map(&:text)).to eq([ "Store", "Purchased on", "Return deadline", "Days remaining" ])
+    expect(card.css("dt").map(&:text)).to eq([ "Store", "Purchased on", "Return deadline", "Deadline timing" ])
+    expect(card.css("dd").last.text.strip).to eq("Due in 30 days")
     expect(card.css("time[datetime='#{purchase.purchase_date.iso8601}']")).not_to be_empty
     expect(card.css("time[datetime='#{purchase.return_by.iso8601}']")).not_to be_empty
   end
@@ -69,7 +70,7 @@ RSpec.describe "Dashboard cards and History summaries", type: :request do
       expect(response.parsed_body.css(".purchase-card[data-status='expired']").size).to eq(1)
       response.parsed_body.css(".purchase-card").each do |card|
         expect(card.css("dd").size).to eq(3)
-        expect(card.css("dt").map(&:text)).not_to include("Days remaining")
+        expect(card.css("dt").map(&:text)).not_to include("Deadline timing")
         expect(card.css(".rc-days")).to be_empty
       end
     end

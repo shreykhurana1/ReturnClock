@@ -14,10 +14,13 @@ RSpec.describe "Deadline alert settings", type: :request do
     expect(selected_option).to eq("2 days before")
 
     patch settings_path, params: { user: { reminder_days_before: 7 } }
-    expect(response).to redirect_to(settings_path)
+    expect(response).to redirect_to(settings_path(section: "alerts", anchor: "alerts"))
     expect(user.reload.reminder_days_before).to eq(7)
     follow_redirect!
-    expect(response.parsed_body.at_css("main").text).to include("Settings updated.")
+    html = response.parsed_body
+    expect(html.css("#alerts [role='status'] p").map(&:text)).to eq([ "Settings updated." ])
+    expect(html.css("main [role='status']").size).to eq(1)
+    expect(html.at_css(".rc-settings-nav [aria-current='location']")["href"]).to eq("#alerts")
     expect(selected_option).to eq("1 week before")
   end
 
@@ -26,8 +29,11 @@ RSpec.describe "Deadline alert settings", type: :request do
     expect(response).to have_http_status(:unprocessable_content)
     expect(user.reload.reminder_days_before).to eq(2)
     html = response.parsed_body
-    expect(html.at_css("#alerts [role='alert']").text).to include("Choose an alert preference")
-    expect(html.at_css("#alerts select")["aria-invalid"]).to eq("true")
+    expect(html.at_css("#alerts [role='alert']").text).to include("Check the highlighted deadline alert fields.")
+    expect(html.at_css("#alert-preference-errors").text).to include("Choose a reminder lead time")
+    expect(html.at_css("#user_reminder_days_before")["aria-invalid"]).to eq("true")
+    expect(html.at_css("#user_reminder_days_before")["aria-describedby"].split).to include("alert-preference-errors")
+    expect(html.at_css(".rc-settings-nav [aria-current='location']")["href"]).to eq("#alerts")
     expect(html.at_css("#security [role='alert']")).to be_nil
   end
 
@@ -66,6 +72,13 @@ RSpec.describe "Deadline alert settings", type: :request do
     get settings_path
     expect(response.parsed_body.at_css("#alerts select")).to be_present
     expect(response.parsed_body.at_css("#alerts").text).to include("Automatic reminder delivery is currently paused.")
+
+    patch settings_path, params: { user: { email_reminders_opted_in: "1" } }
+    follow_redirect!
+    html = response.parsed_body
+    expect(html.at_css("#alerts [role='status']").text).to include("Settings updated.")
+    expect(html.at_css("#alerts [role='alert']").text).to include("Confirmation emails are currently unavailable")
+    expect(html.at_css("#alerts form[action='#{request_reminder_email_confirmation_path}']")).to be_nil
   end
 
   it "turns cards red using the chosen lead time" do

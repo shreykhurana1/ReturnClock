@@ -1,5 +1,5 @@
 When("I set deadline alerts to {string}") do |preference|
-  select preference, from: "Alert me"
+  select preference, from: "Reminder lead time"
   click_button "Save settings"
 end
 

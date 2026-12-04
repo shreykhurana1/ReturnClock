@@ -23,7 +23,10 @@ RSpec.describe "Integrated purchase interactions", type: :request do
     expect(actions.xpath("./a").map(&:text)).to eq([ "Edit", "Delete" ])
     expect(actions.at_css("details > summary").text).to eq("Update status")
     expect(actions.css(".rc-card-more-panel a")).to be_empty
-    expect(actions.at_css("details")["data-action"]).to eq("click@document->rc-card-more#dismiss")
+    expect(actions.at_css("details")["data-action"].split).to contain_exactly(
+      "click@document->rc-card-more#dismiss", "keydown.esc->rc-card-more#escape",
+      "toggle->rc-card-more#resetOnClose", "turbo:before-cache@document->rc-card-more#close"
+    )
     expect(html.css("dialog[open], [data-action^='rc-purchase-preview#']")).to be_empty
   end
 

@@ -28,7 +28,7 @@ RSpec.describe "shared/_purchase_card", type: :view do
       expect(html.at_css(".rc-price").text).to eq("$25.00")
       expect(html.css(".rc-card-bottom > .rc-muted")).to be_empty
       expect(html.css(".rc-days")).to be_empty
-      expect(html.css(".rc-contract-details dt").map(&:text).include?("Days remaining")).to eq(!%w[keeping refunded].include?(status))
+      expect(html.css(".rc-contract-details dt").map(&:text).include?("Deadline timing")).to eq(%w[active returning].include?(status))
       expect(html.css(".rc-card-bottom > .rc-days, .rc-product-symbol")).to be_empty
     end
   end
@@ -40,7 +40,10 @@ RSpec.describe "shared/_purchase_card", type: :view do
       expect(html.at_css(".rc-card-top .rc-chip-#{color}")).to be_present
       expect(html.css(".rc-card-bottom > .rc-muted")).to be_empty
       expect(html.css(".rc-days")).to be_empty
-      expect(html.css(".rc-contract-details dd").map(&:text)).to include(days.to_s) if days >= 0
+      if days >= 0
+        timing = days.zero? ? "Due today" : "Due in #{days} days"
+        expect(html.css(".rc-contract-details dd").last.text.strip).to eq(timing)
+      end
       expect(html.css(".rc-card-bottom > .rc-days")).to be_empty
       expect(html.at_css(".rc-chip").text).to eq(days < 0 ? "Expired" : "Active")
       expect(html.at_css(".purchase-card")["data-status"]).to eq(days < 0 ? "expired" : "active")
@@ -56,6 +59,12 @@ RSpec.describe "shared/_purchase_card", type: :view do
         expect(html.css(".rc-chip-warning, .rc-chip-danger")).to be_empty
         expect(html.at_css(".rc-chip").text).to eq(I18n.t("ui.#{status}"))
         expect(html.at_css(".purchase-card")["data-status"]).to eq(status)
+        if status == "returning"
+          expect(html.css(".rc-contract-details dd").last.text.strip).to eq(days.zero? ? "Due today" : "Passed 1 day ago")
+        elsif %w[shipped_back refund_pending].include?(status)
+          expect(html.css(".rc-contract-details dt").last.text).to eq("Original return deadline")
+          expect(html.css(".rc-contract-details time").last["datetime"]).to eq(sample.return_by.iso8601)
+        end
       end
     end
   end

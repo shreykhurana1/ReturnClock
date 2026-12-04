@@ -10,10 +10,11 @@
   <%= tag.div(flash[:notice], class: "rc-alert", role: "status") if flash[:notice] %>
   <%= tag.div(flash[:alert], class: "rc-alert", role: "alert") if flash[:alert] %>
 
+  <% alerts_selected = params[:section] == "alerts" || @deadline_alerts_invalid %>
   <div class="rc-settings-layout">
-    <nav class="rc-settings-nav" aria-label="<%= t('ui.settings_navigation') %>" data-controller="rc-settings-navigation" data-action="click->rc-settings-navigation#activate hashchange@window->rc-settings-navigation#sync">
-      <a href="#account" class="active"><%= t("ui.account_details") %></a>
-      <a href="#alerts"><%= t("ui.deadline_alerts") %></a>
+    <nav class="rc-settings-nav" aria-label="<%= t('ui.settings_navigation') %>" data-controller="rc-settings-navigation" data-rc-settings-navigation-default-section-value="<%= alerts_selected ? '#alerts' : '#account' %>" data-action="click->rc-settings-navigation#activate hashchange@window->rc-settings-navigation#sync">
+      <%= link_to t("ui.account_details"), "#account", class: ("active" unless alerts_selected), aria: { current: ("location" unless alerts_selected) } %>
+      <%= link_to t("ui.deadline_alerts"), "#alerts", class: ("active" if alerts_selected), aria: { current: ("location" if alerts_selected) } %>
       <a href="#security"><%= t("ui.account_security") %></a>
     </nav>
     <div class="rc-settings-sections">
@@ -39,44 +40,7 @@
         </div>
       </section>
 
-      <section id="alerts" class="card rc-setting-panel" aria-labelledby="rc-alerts-heading">
-        <div class="rc-setting-head">
-          <div>
-            <h2 id="rc-alerts-heading"><%= t("ui.deadline_alerts") %></h2>
-            <p><%= t("ui.deadline_alerts_intro") %></p>
-          </div>
-        </div>
-        <%= form_with model: Current.user, url: settings_path, method: :patch, class: "rc-setting-field" do |form| %>
-          <%= form.label :reminder_days_before, t("ui.alert_me") %>
-          <%= form.select :reminder_days_before, User::REMINDER_OPTIONS, {}, class: "form-select",
-                aria: { invalid: Current.user.errors[:reminder_days_before].any?, describedby: ("alert-preference-errors" if Current.user.errors[:reminder_days_before].any?) } %>
-          <% if Current.user.errors[:reminder_days_before].any? %>
-            <ul id="alert-preference-errors" class="auth-field-errors" role="alert">
-              <li>Choose an alert preference from the available options.</li>
-            </ul>
-          <% end %>
-          <%= form.label :time_zone, t("ui.time_zone") %>
-          <%= form.time_zone_select :time_zone, nil, {}, class: "form-select" %>
-          <small><%= t("ui.time_zone_intro") %></small>
-          <div class="form-check">
-            <%= form.check_box :email_reminders_opted_in, class: "form-check-input", aria: { describedby: "reminder-email-help" } %>
-            <%= form.label :email_reminders_opted_in, "Email me return deadline reminders", class: "form-check-label" %>
-          </div>
-          <small id="reminder-email-help">Reminders go to your registered email after you confirm it. You can turn them off at any time.</small>
-          <% if Current.user.reminder_email_verified? %>
-            <small>Your registered email is verified for reminders.</small>
-          <% elsif Current.user.email_reminders_opted_in? && ReminderEmailConfirmation.sending_allowed?(Current.user) %>
-            <small>Check your inbox for a link to confirm your registered email.</small>
-          <% end %>
-          <% if Rails.configuration.x.reminder_email_mode != "live" || !Rails.configuration.x.reminder_emails_enabled %>
-            <small>Automatic reminder delivery is currently paused.</small>
-          <% end %>
-          <%= form.submit t("ui.save_settings"), class: "rc-btn rc-btn-primary rc-btn-small" %>
-        <% end %>
-        <% if Current.user.email_reminders_opted_in? && !Current.user.reminder_email_verified? && ReminderEmailConfirmation.sending_allowed?(Current.user) %>
-          <%= button_to "Send confirmation email", request_reminder_email_confirmation_path, class: "rc-btn rc-btn-outline rc-btn-small" %>
-        <% end %>
-      </section>
+      <%= render "settings/deadline_alerts", user: Current.user %>
 
       <section id="security" class="card rc-setting-panel" aria-labelledby="rc-security-heading">
         <div class="rc-setting-head">

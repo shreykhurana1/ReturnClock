@@ -6,7 +6,9 @@ class ReminderEmailConfirmationTest < ApplicationSystemTestCase
   test "a new user opts in and confirms their address using the emailed link" do
     controller = ReminderEmailConfirmationsController
     original_protection = controller.allow_forgery_protection
+    original_settings_protection = SettingsController.allow_forgery_protection
     controller.allow_forgery_protection = true
+    SettingsController.allow_forgery_protection = true
     email = "browser-confirmation@example.com"
     ActionMailer::Base.deliveries.clear
     visit sign_up_path
@@ -16,18 +18,26 @@ class ReminderEmailConfirmationTest < ApplicationSystemTestCase
     click_button "Create Account"
     assert_selector "main h1", text: "Dashboard"
 
+    page.current_window.resize_to(390, 844)
     visit settings_path(anchor: "alerts")
     assert_unchecked_field "Email me return deadline reminders"
     check "Email me return deadline reminders"
     perform_enqueued_jobs do
       click_button "Save settings"
-      assert_text "Confirmation email requested."
+      assert_selector "#alerts [role='status'] p", text: "Settings updated."
+      assert_selector "#alerts [role='status'] p", text: "Confirmation email requested."
+      assert_alert_feedback_visible
     end
 
     message = ActionMailer::Base.deliveries.sole
     assert_equal [ email ], message.to
+    assert_selector "#alerts", text: "Your registered email is awaiting verification."
+    click_button "Request another confirmation email"
+    assert_selector "#alerts [role='status']", text: "Please wait before requesting another confirmation email."
+    assert_alert_feedback_visible
+    assert_no_text "Settings updated."
+    assert_equal [ message ], ActionMailer::Base.deliveries
     link = URI.parse(Nokogiri::HTML(message.html_part.body.decoded).at_css("a")["href"])
-    page.current_window.resize_to(390, 844)
     visit "#{link.path}##{link.fragment}"
     assert_button "Confirm email"
     assert_equal "", page.evaluate_script("window.location.hash")
@@ -39,10 +49,26 @@ class ReminderEmailConfirmationTest < ApplicationSystemTestCase
     assert_operator content_width, :<=, viewport_width
     assert_no_text "Your registered email is verified for reminders."
     click_button "Confirm email"
-    assert_text "Your email is confirmed for ReturnClock reminders."
+    assert_selector "#alerts [role='status']", text: "Your email is confirmed for ReturnClock reminders."
+    assert_alert_feedback_visible
     assert_text "Your registered email is verified for reminders."
     assert_checked_field "Email me return deadline reminders"
   ensure
     controller.allow_forgery_protection = original_protection
+    SettingsController.allow_forgery_protection = original_settings_protection
+  end
+
+  private
+
+  def assert_alert_feedback_visible
+    assert_selector ".rc-settings-nav a[href='#alerts'][aria-current='location'].active"
+    assert_selector "#deadline-alerts-feedback:focus"
+    assert_selector "main [role='status']", count: 1
+    assert page.evaluate_script(<<~JS)
+      (() => {
+        const feedback = document.querySelector("#deadline-alerts-feedback").getBoundingClientRect()
+        return feedback.top >= 0 && feedback.bottom <= window.innerHeight
+      })()
+    JS
   end
 end

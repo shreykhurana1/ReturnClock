@@ -14,7 +14,7 @@ RSpec.describe "Time zone settings", type: :request do
 
   it "saves a valid time zone" do
     patch settings_path, params: { user: { time_zone: "Auckland" } }
-    expect(response).to redirect_to(settings_path)
+    expect(response).to redirect_to(settings_path(section: "alerts", anchor: "alerts"))
     expect(user.reload.time_zone).to eq("Auckland")
   end
 
@@ -22,6 +22,10 @@ RSpec.describe "Time zone settings", type: :request do
     patch settings_path, params: { user: { time_zone: "Mars/Olympus" } }
     expect(response).to have_http_status(:unprocessable_content)
     expect(user.reload.time_zone).to eq("UTC")
+    html = response.parsed_body
+    expect(html.at_css("#user_time_zone")["aria-invalid"]).to eq("true")
+    expect(html.at_css("#user_time_zone")["aria-describedby"].split).to include("deadline-time-zone-errors")
+    expect(html.at_css("#deadline-time-zone-errors").text).to include("Choose a time zone")
   end
 
   it "keeps the alert lead time when only the time zone changes" do
