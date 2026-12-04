@@ -413,6 +413,8 @@ body.rc-body { margin:0; background:var(--rc-bg); color:var(--rc-dark); font-fam
   --rc-proposal-peach: #fdf1e6;
   --rc-proposal-cream: #faf9f5;
   --rc-proposal-navy: #0c2046;
+  --rc-action: #b54712;
+  --rc-action-hover: #98370b;
 }
 
 /* 2. Site foundation: use the proposal slides' high-contrast headings and soft paper background. */
@@ -420,8 +422,8 @@ body.rc-body {background:#faf9f5; color:var(--rc-proposal-navy); }
 .rc-body .card {background:#fffdfb; border:1px solid #eee5db; border-radius:10px; box-shadow:0 8px 25px rgba(12,32,70,.035)}
 .rc-body .card:hover {box-shadow:0 12px 32px rgba(12,32,70,.065)}
 .rc-body .rc-btn {border-radius:8px; letter-spacing:.005em;}
-.rc-body .rc-btn-primary {background:#ff671a; border-color:#ff671a; color:#fff!important; box-shadow:0 7px 17px rgba(255,103,26,.15)}
-.rc-body .rc-btn-primary:hover {background:#e9550d; border-color:#e9550d; box-shadow:0 9px 23px rgba(255,103,26,.23)}
+.rc-body .rc-btn-primary {background:var(--rc-action); border-color:var(--rc-action); color:#fff!important; box-shadow:0 7px 17px rgba(255,103,26,.15)}
+.rc-body .rc-btn-primary:hover:not(:disabled) {background:var(--rc-action-hover); border-color:var(--rc-action-hover); box-shadow:0 9px 23px rgba(255,103,26,.23)}
 .rc-body .rc-btn-outline {background:#fffaf5; border-color:#ecd8c7; color:#142747!important;}
 .rc-body .rc-btn-outline:hover {background:#fff0e1; border-color:#ffad79;}
 .rc-body .rc-btn-quiet {color:#0c2046!important;}
@@ -471,7 +473,7 @@ body.rc-body {background:#faf9f5; color:var(--rc-proposal-navy); }
 .rc-product-store {color:#69758a;}
 .rc-body .purchase-card .rc-price {color:#f05c11; margin:5px 0 14px;}
 .rc-body .rc-contract-details {border-top:1px solid #f1e8de;padding-top:13px;grid-template-columns:130px minmax(0,1fr);gap:5px 10px;}
-.rc-body .rc-contract-details dt {color:#8d8991;}
+.rc-body .rc-contract-details dt {color:var(--rc-subtle);}
 .rc-body .rc-contract-details dd {color:#17284b; }
 .rc-purchased-on {color:#8e8490;}
 .rc-card-bottom {border-top:1px solid #efe4d9; padding-top:14px;}
@@ -481,7 +483,7 @@ body.rc-body {background:#faf9f5; color:var(--rc-proposal-navy); }
 .rc-chip-success,.rc-days {color:#226f4a;background:#e8f4e8;}
 .rc-chip-blue {color:#1d66b3;background:#e8f2ff;}
 .rc-chip-teal {color:#0f6875;background:#e0f4f7;}
-.rc-chip-orange {color:#c44b13;background:#fff0e3;}
+.rc-chip-orange {color:#b74706;background:#fff0e3;}
 .rc-chip-purple {color:#7040a0;background:#f1e8fb;}
 .rc-chip-amber {color:#805b00;background:#fff4cc;}
 .rc-chip-secondary {color:#52607a;background:#eef0f5;}
@@ -495,7 +497,7 @@ button.rc-card-link {border:0;background:none;padding:0;font-family:inherit;curs
 
 /* 5. History: use the colors and groups from the status comparison on proposal slide 8. */
 .rc-filter {background:#fffaf5; border-color:#efddca; color:#5e6274; padding:9px 16px;}
-.rc-filter.active {color:#fff;background:#ff671a;border-color:#ff671a;}
+.rc-filter.active {color:#fff;background:var(--rc-action);border-color:var(--rc-action);}
 .rc-filter:hover:not(.active) {color:#bf4610;background:#fff0e2;border-color:#ffc18b;}
 
 /* 6. Settings: orange vertical accents, navy serif headings, and light apricot panels. */
@@ -537,8 +539,8 @@ button.rc-card-link {border:0;background:none;padding:0;font-family:inherit;curs
 .rc-landing .rc-brand {letter-spacing:-.045em;color:#0c2046!important;}
 .rc-landing .rc-brand-symbol {border-radius:8px;background:#ff671a;color:#fff;}
 .rc-landing .rc-btn {border-radius:6px;letter-spacing:normal;}
-.rc-landing .rc-btn-primary {background:#ff671a;border-color:#ff671a;box-shadow:0 2px 5px rgba(255,103,26,.16);}
-.rc-landing .rc-btn-primary:hover {background:#e9530d;border-color:#e9530d;box-shadow:0 2px 7px rgba(255,103,26,.22);}
+.rc-landing .rc-btn-primary {box-shadow:0 2px 5px rgba(255,103,26,.16);}
+.rc-body .rc-landing .rc-btn-primary:hover {box-shadow:0 2px 7px rgba(255,103,26,.22);}
 .rc-landing .rc-btn-outline {background:#fffdf9;border-color:#e7d4c3;color:#243553!important;}
 .rc-landing .rc-btn-outline:hover {background:#fff0e2;border-color:#ffc08c;}
 .rc-landing .rc-btn-quiet {color:#33435f!important;}
@@ -646,7 +648,7 @@ button.rc-card-link {border:0;background:none;padding:0;font-family:inherit;curs
 .rc-body .rc-card-actions {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr);align-items:center;gap:8px;width:100%;margin-left:0}
 .rc-body .rc-card-actions>.rc-btn:only-child {grid-column:1/-1}
 .rc-body .rc-card-actions>.rc-btn,.rc-body .rc-card-actions .rc-card-more>summary {width:100%;padding:8px;font-size:13px}
-.rc-body .rc-card-actions .rc-status-trigger {color:#1d66b3!important;border-color:#afc9e6;text-decoration:none}
+.rc-body .rc-card-actions .rc-status-trigger {color:#1d66b3!important;border-color:#6889a9;text-decoration:none}
 .rc-body .rc-card-actions .rc-status-trigger:hover {background:#edf5ff;border-color:#1d66b3}
 .rc-body .rc-card-actions form {max-width:100%}
 .rc-body .rc-card-bottom {flex-wrap:wrap;row-gap:12px}
@@ -795,3 +797,192 @@ button.rc-card-link {border:0;background:none;padding:0;font-family:inherit;curs
 .rc-save-summary-list dt,.rc-save-summary-list dd{margin:0;font-size:14px;line-height:1.5}
 .rc-save-summary-list dt{color:#748298;font-weight:500}
 .rc-save-summary-list dd{color:#17284b;font-weight:550;overflow-wrap:anywhere}
+
+.rc-deadline-alerts .rc-setting-head p,
+.rc-deadline-help,
+.rc-deadline-email-status dd {
+  color: var(--rc-subtle);
+  line-height: 1.5;
+}
+
+.rc-deadline-form {
+  display: grid;
+  gap: 20px;
+}
+
+.rc-deadline-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rc-deadline-group + .rc-deadline-group,
+.rc-deadline-save {
+  border-top: 1px solid #ebe0d5;
+  padding-top: 18px;
+}
+
+.rc-deadline-group legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 12px;
+  color: var(--rc-ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.rc-deadline-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 24px;
+  clear: left;
+}
+
+.rc-deadline-field .form-label {
+  display: block;
+  margin: 0 0 6px;
+  color: var(--rc-ink);
+  font-weight: 650;
+}
+
+.rc-body .rc-deadline-form .form-select,
+.rc-body .rc-status-mini-form .form-select {
+  min-height: 44px;
+  border-color: #8f7d6e;
+  color: var(--rc-ink);
+}
+
+.rc-deadline-form .form-select {
+  width: 100%;
+}
+
+.rc-body .rc-deadline-form .form-select[aria-invalid="true"] {
+  border-color: var(--rc-danger);
+}
+
+.rc-deadline-help {
+  max-width: 64ch;
+  margin: 6px 0 0;
+  font-size: 14px;
+}
+
+.rc-deadline-opt-in {
+  clear: left;
+  margin-bottom: 0;
+  color: var(--rc-ink);
+  font-weight: 650;
+}
+
+.rc-body .rc-deadline-opt-in .form-check-input {
+  border-color: #8f7d6e;
+}
+
+.rc-body .rc-deadline-opt-in .form-check-input:checked {
+  background-color: var(--rc-action);
+  border-color: var(--rc-action);
+}
+
+.rc-deadline-email-status {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border: 1px solid #ebe0d5;
+  border-radius: 8px;
+  background: #fff5e9;
+  font-size: 14px;
+}
+
+.rc-deadline-email-status > div {
+  display: grid;
+  grid-template-columns: 165px minmax(0, 1fr);
+  gap: 2px 12px;
+}
+
+.rc-deadline-email-status dt {
+  color: var(--rc-ink);
+  font-weight: 650;
+}
+
+.rc-deadline-email-status dd,
+.rc-deadline-feedback p {
+  margin: 0;
+}
+
+.rc-deadline-feedback {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 20px;
+  border-radius: 10px;
+}
+
+.rc-deadline-feedback .rc-alert {
+  margin: 0;
+}
+
+.rc-deadline-feedback p + p {
+  margin-top: 4px;
+}
+
+.rc-deadline-confirmation {
+  margin: 14px 0 0;
+}
+
+.rc-body .rc-deadline-form :is(.form-select, .form-check-input):focus-visible,
+.rc-body .rc-status-mini-form .form-select:focus-visible,
+.rc-deadline-feedback:focus {
+  outline: 3px solid var(--rc-focus);
+  outline-offset: 3px;
+}
+
+.rc-body .rc-card-more-panel {
+  width: 235px;
+  min-width: 0;
+}
+
+.rc-saved-status {
+  margin: 0 0 10px;
+  color: var(--rc-subtle);
+  font-size: 14px;
+}
+
+.rc-saved-status strong {
+  color: var(--rc-ink);
+}
+
+.rc-saved-status span {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.rc-status-mini-form .form-label {
+  margin: 0;
+}
+
+.rc-body .rc-status-mini-form .rc-btn:disabled {
+  opacity: 1;
+  color: #635549 !important;
+  background: #f0e8e0;
+  border-color: #bbaa99;
+  box-shadow: none;
+}
+
+@media (max-width: 900px) {
+  .rc-deadline-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .rc-body .rc-card-more-panel {
+    width: 208px;
+  }
+}
+
+@media (max-width: 520px) {
+  .rc-deadline-email-status > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

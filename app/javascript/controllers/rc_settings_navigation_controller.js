@@ -2,12 +2,25 @@
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
+  static values = { defaultSection: { type: String, default: "#account" } }
+
   connect() {
-    this.sync()
+    const feedback = document.getElementById("deadline-alerts-feedback")
+    if (feedback) {
+      this.highlight("#alerts")
+      // Turbo can scroll after replacing the form response.
+      requestAnimationFrame(() => {
+        if (!feedback.isConnected) return
+        feedback.closest("section").scrollIntoView({ behavior: "instant" })
+        feedback.focus({ preventScroll: true })
+      })
+    } else {
+      this.sync()
+    }
   }
 
   sync() {
-    this.highlight(window.location.hash || "#account")
+    this.highlight(window.location.hash || this.defaultSectionValue)
   }
 
   activate(event) {

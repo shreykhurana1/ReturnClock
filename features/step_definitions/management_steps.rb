@@ -29,7 +29,7 @@ end
 When("I quickly update purchase {string} to status {string}") do |name, status|
   within(find(".purchase-card", text: name, exact_text: false)) do
     find("summary").click
-    select status, from: "Update status"
+    select status, from: "New status"
     click_button "Confirm status"
   end
 end
@@ -76,7 +76,8 @@ end
 
 Then("purchase {string} should have a deadline {int} days from today") do |name, days|
   card = find(".purchase-card h2", exact_text: name).ancestor(".purchase-card")
-  deadline = card.find("dt", exact_text: "Return deadline").find(:xpath, "following-sibling::*[1][self::dd]")
+  label = %w[shipped_back refund_pending].include?(card["data-status"]) ? "Original return deadline" : "Return deadline"
+  deadline = card.find("dt", exact_text: label).find(:xpath, "following-sibling::*[1][self::dd]")
   expect(deadline).to have_selector("time[datetime='#{(Date.current + days).iso8601}']")
 end
 

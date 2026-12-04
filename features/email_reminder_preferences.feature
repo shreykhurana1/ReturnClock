@@ -15,7 +15,7 @@ Feature: Control return deadline emails
     And I press "Save settings"
     Then I should see "Settings updated." in the main content
     And I should see "Confirmation email requested." in the main content
-    And I should see "Check your inbox for a link to confirm your registered email." in the main content
+    And I should see "Your registered email is awaiting verification." in the main content
     When I confirm my reminder email using the message sent to "shopper@example.com"
     Then I should see the "Account Settings" heading
     And I should see "Your registered email is verified for reminders." in the main content

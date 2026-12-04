@@ -1,0 +1,87 @@
+<% notices = Array(flash[:deadline_alerts_notice]) %>
+<% error = flash[:deadline_alerts_error] || (t("ui.deadline_alerts_invalid") if @deadline_alerts_invalid) %>
+<% can_request_confirmation = user.email_reminders_opted_in? && !user.reminder_email_verified? && ReminderEmailConfirmation.sending_allowed?(user) %>
+<% automatic_delivery = Rails.configuration.x.reminder_emails_enabled && Rails.configuration.x.reminder_email_mode == "live" %>
+<section id="alerts" class="card rc-setting-panel rc-deadline-alerts" aria-labelledby="rc-alerts-heading">
+  <div class="rc-setting-head">
+    <div>
+      <h2 id="rc-alerts-heading"><%= t("ui.deadline_alerts") %></h2>
+      <p><%= t("ui.deadline_alerts_intro") %></p>
+    </div>
+  </div>
+
+  <% if notices.any? || error %>
+    <div id="deadline-alerts-feedback" class="rc-deadline-feedback" role="group" aria-label="<%= t('ui.deadline_alerts_feedback') %>" tabindex="-1" autofocus data-turbo-temporary>
+      <% if notices.any? %>
+        <div class="rc-alert" role="status">
+          <% notices.each do |notice| %><p><%= notice %></p><% end %>
+        </div>
+      <% end %>
+      <%= tag.div(error, class: "rc-alert", role: "alert") if error %>
+    </div>
+  <% end %>
+
+  <%= form_with model: user, url: settings_path, method: :patch, class: "rc-deadline-form" do |form| %>
+    <fieldset class="rc-deadline-group">
+      <legend><%= t("ui.deadline_timing") %></legend>
+      <div class="rc-deadline-fields">
+        <div class="rc-deadline-field">
+          <% lead_time_invalid = user.errors[:reminder_days_before].any? %>
+          <%= form.label :reminder_days_before, t("ui.reminder_lead_time"), class: "form-label" %>
+          <%= form.select :reminder_days_before, User::REMINDER_OPTIONS, {}, class: "form-select",
+                aria: { invalid: lead_time_invalid, describedby: [ "reminder-lead-time-help", ("alert-preference-errors" if lead_time_invalid) ].compact.join(" ") } %>
+          <p id="reminder-lead-time-help" class="rc-deadline-help"><%= t("ui.reminder_lead_time_help") %></p>
+          <% if lead_time_invalid %>
+            <p id="alert-preference-errors" class="auth-field-errors"><%= t("ui.reminder_lead_time_invalid") %></p>
+          <% end %>
+        </div>
+        <div class="rc-deadline-field">
+          <% time_zone_invalid = user.errors[:time_zone].any? %>
+          <%= form.label :time_zone, t("ui.time_zone"), class: "form-label" %>
+          <%= form.time_zone_select :time_zone, nil, {}, class: "form-select",
+                aria: { invalid: time_zone_invalid, describedby: [ "deadline-time-zone-help", ("deadline-time-zone-errors" if time_zone_invalid) ].compact.join(" ") } %>
+          <p id="deadline-time-zone-help" class="rc-deadline-help"><%= t("ui.time_zone_intro") %></p>
+          <% if time_zone_invalid %>
+            <p id="deadline-time-zone-errors" class="auth-field-errors"><%= t("ui.deadline_time_zone_invalid") %></p>
+          <% end %>
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset class="rc-deadline-group">
+      <legend><%= t("ui.email_reminders") %></legend>
+      <div class="form-check rc-deadline-opt-in">
+        <%= form.check_box :email_reminders_opted_in, class: "form-check-input", aria: { describedby: "reminder-email-help" } %>
+        <%= form.label :email_reminders_opted_in, t("ui.email_reminders_opt_in"), class: "form-check-label" %>
+      </div>
+      <p id="reminder-email-help" class="rc-deadline-help"><%= t("ui.email_reminders_help") %></p>
+      <dl class="rc-deadline-email-status">
+        <div>
+          <dt><%= t("ui.reminder_email_verification") %></dt>
+          <dd>
+            <% if user.reminder_email_verified? %>
+              <%= t("ui.reminder_email_verified") %>
+            <% elsif can_request_confirmation && user.reminder_confirmation_requested_at.present? %>
+              <%= t("ui.reminder_email_pending") %>
+            <% else %>
+              <%= t("ui.reminder_email_unverified") %>
+            <% end %>
+          </dd>
+        </div>
+        <div>
+          <dt><%= t("ui.automatic_reminder_delivery") %></dt>
+          <dd><%= t(automatic_delivery ? "ui.reminder_delivery_enabled" : "ui.reminder_delivery_paused") %></dd>
+        </div>
+      </dl>
+    </fieldset>
+
+    <div class="rc-deadline-save">
+      <%= form.submit t("ui.save_settings"), class: "rc-btn rc-btn-primary rc-btn-small" %>
+    </div>
+  <% end %>
+
+  <% if can_request_confirmation %>
+    <% action = user.reminder_confirmation_requested_at.present? ? "ui.resend_reminder_confirmation" : "ui.send_reminder_confirmation" %>
+    <%= button_to t(action), request_reminder_email_confirmation_path, class: "rc-btn rc-btn-outline rc-btn-small", form_class: "rc-deadline-confirmation" %>
+  <% end %>
+</section>

@@ -1,6 +1,6 @@
 <% days = purchase.days_left %>
 <% expired = purchase.status == "active" && days && days < 0 %>
-<% show_days = !expired && !%w[keeping refunded].include?(purchase.status) %>
+<% show_days = days && !expired && Purchase::OPEN_STATUSES.include?(purchase.status) %>
 <% urgency = purchase.urgency(Current.user&.reminder_days_before || Purchase::URGENT_DAYS) %>
 <% awaiting = %w[shipped_back refund_pending].include?(purchase.status) %>
 <% outcome = if purchase.status == "refunded" && purchase.refunded_at then [ "Refunded on", purchase.refunded_at ] elsif awaiting && purchase.returned_at then [ "Shipped back on", purchase.returned_at ] end %>
@@ -18,8 +18,19 @@
   <dl class="rc-contract-details">
     <dt><%= t("ui.store") %></dt><dd><%= purchase.store_policy.store_name %></dd>
     <dt><%= t("ui.purchased_on") %></dt><dd><time datetime="<%= purchase.purchase_date.iso8601 %>"><%= l(purchase.purchase_date, format: :long) %></time></dd>
-    <dt><%= t("ui.return_deadline") %></dt><dd><time datetime="<%= purchase.return_by.iso8601 %>"><%= l(purchase.return_by, format: :long) %></time></dd>
-    <% if show_days %><dt><%= t("ui.days_remaining") %></dt><dd><%= days %></dd><% end %>
+    <dt><%= t(awaiting ? "ui.original_return_deadline" : "ui.return_deadline") %></dt><dd><time datetime="<%= purchase.return_by.iso8601 %>"><%= l(purchase.return_by, format: :long) %></time></dd>
+    <% if show_days %>
+      <dt><%= t("ui.deadline_timing") %></dt>
+      <dd>
+        <% if days.negative? %>
+          <%= t("ui.deadline_passed_days", count: days.abs) %>
+        <% elsif days.zero? %>
+          <%= t("ui.deadline_today") %>
+        <% else %>
+          <%= t("ui.deadline_in_days", count: days) %>
+        <% end %>
+      </dd>
+    <% end %>
   </dl>
   <% if outcome %><p class="rc-outcome"><%= outcome.first %> <time datetime="<%= outcome.last.iso8601 %>"><%= l(outcome.last, format: :long) %></time></p><% end %>
   <div class="rc-card-bottom">
@@ -33,7 +44,7 @@
             <% end %>
           </div>
         <% end %>
-        <%= render "shared/purchase_actions", purchase: purchase, status_names: status_names %>
+        <%= render "shared/purchase_actions", purchase: purchase, status_names: status_names, expired: expired %>
       </div>
     <% end %>
   </div>

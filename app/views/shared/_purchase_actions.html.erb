@@ -7,15 +7,21 @@
   <button type="button" class="rc-btn rc-btn-outline" data-action="rc-purchase-preview#edit" aria-label="<%= t('ui.edit_item', item: purchase.item_name) %>"><%= t("ui.edit") %></button>
 <% end %>
   <% if purchase.persisted? && respond_to?(:purchase_path) %>
-  <details class="rc-card-more" data-controller="rc-card-more" data-action="click@document->rc-card-more#dismiss">
-    <summary class="rc-btn rc-btn-outline rc-status-trigger" aria-label="<%= t("ui.update_status") %>: <%= purchase.item_name %>"><%= t("ui.update_status") %></summary>
+  <details class="rc-card-more" data-controller="rc-card-more" data-rc-card-more-saved-status-value="<%= purchase.status %>" data-action="click@document->rc-card-more#dismiss keydown.esc->rc-card-more#escape toggle->rc-card-more#resetOnClose turbo:before-cache@document->rc-card-more#close">
+    <summary class="rc-btn rc-btn-outline rc-status-trigger" data-rc-card-more-target="trigger" aria-label="<%= t("ui.update_status") %>: <%= purchase.item_name %>"><%= t("ui.update_status") %></summary>
     <div class="rc-card-more-panel">
       <%# Use the same allowed statuses as Edit Purchase; submit only the status field. %>
       <% status_options = Purchase::STATUSES.map { |state| [status_names.fetch(state), state] } %>
-      <%= form_with(url: purchase_path(purchase), method: :patch, scope: :purchase, namespace: dom_id(purchase, :status), class: "rc-status-mini-form", local: true) do |form| %>
-        <%= form.label :status, t("ui.update_status"), class: "form-label" %>
-        <%= form.select :status, status_options, { selected: purchase.status, include_blank: false }, { class: "form-select" } %>
-        <%= form.submit t("ui.confirm_status"), class: "rc-btn rc-btn-primary rc-btn-small" %>
+      <% saved_status_id = dom_id(purchase, :saved_status) %>
+      <p id="<%= saved_status_id %>" class="rc-saved-status">
+        <%= t("ui.saved_status") %> <strong><%= status_names.fetch(purchase.status) %></strong>
+        <% if expired %><span><%= t("ui.expired_status_help") %></span><% end %>
+      </p>
+      <%= form_with(url: purchase_path(purchase), method: :patch, scope: :purchase, namespace: dom_id(purchase, :status), class: "rc-status-mini-form", local: true, data: { action: "submit->rc-card-more#submit" }) do |form| %>
+        <%= form.label :status, t("ui.new_status"), class: "form-label" %>
+        <%= form.select :status, status_options, { selected: purchase.status, include_blank: false },
+              { class: "form-select", aria: { describedby: saved_status_id }, data: { rc_card_more_target: "selection", action: "change->rc-card-more#sync" } } %>
+        <%= form.submit t("ui.confirm_status"), class: "rc-btn rc-btn-primary rc-btn-small", data: { rc_card_more_target: "confirm" } %>
       <% end %>
     </div>
   </details>

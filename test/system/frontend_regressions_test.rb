@@ -286,14 +286,79 @@ class FrontendRegressionsTest < ApplicationSystemTestCase
       click_link "Deadline alerts"
       assert_selector "a[href='#alerts'][aria-current='location'].active"
     end
-    assert_select "Alert me", selected: "2 days before"
-    select "1 week before", from: "Alert me"
+    assert_select "Reminder lead time", selected: "2 days before"
+    select "1 week before", from: "Reminder lead time"
     click_button "Save settings"
-    assert_selector "main [role='status']", text: "Settings updated."
-    assert_select "Alert me", selected: "1 week before"
+    assert_selector "#alerts [role='status']", text: "Settings updated."
+    assert_selector ".rc-settings-nav a[href='#alerts'][aria-current='location'].active"
+    assert_selector "#deadline-alerts-feedback:focus"
+    assert_select "Reminder lead time", selected: "1 week before"
 
     visit dashboard_path
     assert_selector ".purchase-card .rc-chip-danger", text: "Active"
+  end
+
+  test "a rejected alert preference keeps its error and focus in Deadline Alerts on mobile" do
+    page.current_window.resize_to(390, 844)
+    visit settings_path
+    click_link "Deadline alerts"
+    assert_selector ".rc-settings-nav a[href='#alerts'][aria-current='location']"
+    page.execute_script(<<~JS)
+      const leadTime = document.querySelector("#user_reminder_days_before")
+      leadTime.add(new Option("Invalid test option", "5", false, true))
+    JS
+    click_button "Save settings"
+
+    assert_selector "#deadline-alerts-feedback:focus [role='alert']", text: "Check the highlighted deadline alert fields."
+    assert_selector "#alert-preference-errors", text: "Choose a reminder lead time"
+    assert_selector ".rc-settings-nav a[href='#alerts'][aria-current='location']"
+    assert_equal 2, @user.reload.reminder_days_before
+    assert page.evaluate_script(<<~JS)
+      (() => {
+        const feedback = document.querySelector("#deadline-alerts-feedback").getBoundingClientRect()
+        return feedback.top >= 0 && feedback.bottom <= window.innerHeight
+      })()
+    JS
+  end
+
+  test "card status changes can be dismissed and confirmed with the keyboard on mobile" do
+    policy = @user.store_policies.create!(store_name: "Campus Store", window_days: 30)
+    purchase = @user.purchases.create!(store_policy: policy, item_name: "Boots", price: 80, purchase_date: Date.current - 5)
+    page.current_window.resize_to(390, 844)
+    visit dashboard_path
+
+    within(".purchase-card", text: "Boots") do
+      find(".rc-card-more summary").send_keys(:enter)
+      assert_selector ".rc-saved-status strong", exact_text: "Active"
+      assert_select "New status", selected: "Active"
+      assert_button "Confirm status", disabled: true
+      select "Keeping", from: "New status"
+      assert_button "Confirm status", disabled: false
+      find_field("New status").send_keys(:escape)
+      assert_no_selector ".rc-card-more[open]"
+      assert_selector ".rc-card-more summary:focus"
+      assert_equal "active", purchase.reload.status
+
+      find(".rc-card-more summary:focus").send_keys(:enter)
+      assert_select "New status", selected: "Active"
+      assert_button "Confirm status", disabled: true
+      select "Keeping", from: "New status"
+    end
+
+    find("main h1").click
+    within(".purchase-card", text: "Boots") do
+      assert_no_selector ".rc-card-more[open]"
+      find(".rc-card-more summary").send_keys(:enter)
+      assert_select "New status", selected: "Active"
+      assert_button "Confirm status", disabled: true
+      select "Keeping", from: "New status"
+      find_button("Confirm status", disabled: false).send_keys(:enter)
+    end
+
+    assert_notice "Purchase updated."
+    assert_current_path history_path
+    assert_selector ".purchase-card .rc-chip", exact_text: "Keeping"
+    assert_equal "keeping", purchase.reload.status
   end
 
   test "real purchase quick actions fit narrow cards without overlapping or clipped labels" do

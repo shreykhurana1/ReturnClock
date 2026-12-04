@@ -63,7 +63,7 @@ RSpec.describe "Self-service reminder email confirmation", type: :request do
     expect(user.reload.reminder_email_verified?).to be(false)
 
     post reminder_email_confirmation_path, params: { token: email_token, user_id: other.id }
-    expect(response).to redirect_to(settings_path(anchor: "alerts"))
+    expect(response).to redirect_to(settings_path(section: "alerts", anchor: "alerts"))
     expect(response.location).not_to include(email_token)
     expect(request.filtered_parameters["token"]).to eq("[FILTERED]")
     expect(user.reload).to be_reminder_email_verified
@@ -155,7 +155,7 @@ RSpec.describe "Self-service reminder email confirmation", type: :request do
     expect(response).to have_http_status(:unprocessable_content)
     expect(user.reload).not_to be_reminder_email_verified
     post reminder_email_confirmation_path, params: { token: email_token, authenticity_token: csrf }
-    expect(response).to redirect_to(settings_path(anchor: "alerts"))
+    expect(response).to redirect_to(settings_path(section: "alerts", anchor: "alerts"))
     expect(user.reload).to be_reminder_email_verified
   ensure
     controller.allow_forgery_protection = original if controller
@@ -166,7 +166,9 @@ RSpec.describe "Self-service reminder email confirmation", type: :request do
     old_token = email_token
     expect { post request_reminder_email_confirmation_path }.not_to have_enqueued_job(ReminderEmailConfirmationJob)
     follow_redirect!
-    expect(response.body).to include("Please wait before requesting another confirmation email.")
+    html = response.parsed_body
+    expect(html.css("#alerts [role='status'] p").map(&:text)).to eq([ "Please wait before requesting another confirmation email." ])
+    expect(html.css("main [role='status']").size).to eq(1)
 
     travel 6.minutes do
       ActionMailer::Base.deliveries.clear

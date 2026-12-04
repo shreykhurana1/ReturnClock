@@ -5,8 +5,9 @@ class ReminderEmailConfirmationsController < ApplicationController
 
   def create
     outcome = ReminderEmailConfirmation.request(Current.user, ip: request.remote_ip)
-    redirect_to settings_path(anchor: "alerts"),
-      notice: ReminderEmailConfirmation.notice(outcome) || "No confirmation is needed.", status: :see_other
+    feedback = %i[paused unavailable].include?(outcome) ? :deadline_alerts_error : :deadline_alerts_notice
+    flash[feedback] = ReminderEmailConfirmation.notice(outcome) || "No confirmation is needed."
+    redirect_to settings_path(section: "alerts", anchor: "alerts"), status: :see_other
   end
 
   def show
@@ -14,12 +15,13 @@ class ReminderEmailConfirmationsController < ApplicationController
 
   def confirm
     signed_in = authenticated?
-    destination = signed_in ? settings_path(anchor: "alerts") : new_session_path
+    destination = signed_in ? settings_path(section: "alerts", anchor: "alerts") : new_session_path
     if ReminderEmailConfirmation.confirm(request.request_parameters["token"], account: Current.user)
-      redirect_to destination, notice: "Your email is confirmed for ReturnClock reminders.", status: :see_other
+      flash[signed_in ? :deadline_alerts_notice : :notice] = "Your email is confirmed for ReturnClock reminders."
     else
-      redirect_to destination, alert: "This confirmation link is unavailable. Sign in to request a new one.", status: :see_other
+      flash[signed_in ? :deadline_alerts_error : :alert] = "This confirmation link is unavailable. Sign in to request a new one."
     end
+    redirect_to destination, status: :see_other
   end
 
   private
