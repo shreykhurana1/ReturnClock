@@ -9,19 +9,11 @@
 <% status_label = expired ? t("ui.expired") : status_names.fetch(purchase.status, purchase.status.humanize) %>
 <% status_colors = { "active" => "success", "keeping" => "secondary", "returning" => "orange", "shipped_back" => "purple", "refund_pending" => "amber", "refunded" => "teal" } %>
 <% color = expired ? "danger" : { urgent: "danger", soon: "warning" }.fetch(urgency) { status_colors.fetch(purchase.status, "secondary") } %>
-<article class="purchase-card card rc-purchase-card" data-sample="<%= !purchase.persisted? %>" data-rc-purchase-filter-target="card" data-status="<%= expired ? 'expired' : purchase.status %>" data-purchase-preview="<%= { item_name: purchase.item_name, price: purchase.price.to_s('F'), purchase_date: purchase.purchase_date.iso8601, store_policy_id: purchase.store_policy_id, store_name: purchase.store_policy.store_name, window_days: purchase.store_policy.window_days, status: purchase.status }.to_json %>">
+<article <% if purchase.persisted? %>id="<%= dom_id(purchase) %>"<% end %> class="purchase-card card rc-purchase-card" data-controller="rc-pending-card" data-action="turbo:submit-start->rc-pending-card#start turbo:submit-end->rc-pending-card#finish click->rc-pending-card#block submit->rc-pending-card#block" data-sample="<%= !purchase.persisted? %>" data-rc-purchase-filter-target="card" data-search-text="<%= "#{purchase.item_name} #{purchase.store_policy.store_name}" %>" data-status="<%= expired ? 'expired' : purchase.status %>" data-purchase-preview="<%= { item_name: purchase.item_name, price: purchase.price.to_s('F'), purchase_date: purchase.purchase_date.iso8601, store_policy_id: purchase.store_policy_id, store_name: purchase.store_policy.store_name, window_days: purchase.store_policy.window_days, status: purchase.status }.to_json %>">
   <div class="rc-card-top">
     <span class="rc-chip rc-chip-<%= color %>"><%= status_label %></span>
-  </div>
-  <h2 class="rc-product-name"><%= purchase.item_name %></h2>
-  <p class="rc-price"><%= number_to_currency(purchase.price) %></p>
-  <dl class="rc-contract-details">
-    <dt><%= t("ui.store") %></dt><dd><%= purchase.store_policy.store_name %></dd>
-    <dt><%= t("ui.purchased_on") %></dt><dd><time datetime="<%= purchase.purchase_date.iso8601 %>"><%= l(purchase.purchase_date, format: :long) %></time></dd>
-    <dt><%= t(awaiting ? "ui.original_return_deadline" : "ui.return_deadline") %></dt><dd><time datetime="<%= purchase.return_by.iso8601 %>"><%= l(purchase.return_by, format: :long) %></time></dd>
     <% if show_days %>
-      <dt><%= t("ui.deadline_timing") %></dt>
-      <dd>
+      <span class="rc-days<%= " rc-days-overdue" if days.negative? %>">
         <% if days.negative? %>
           <%= t("ui.deadline_passed_days", count: days.abs) %>
         <% elsif days.zero? %>
@@ -29,8 +21,15 @@
         <% else %>
           <%= t("ui.deadline_in_days", count: days) %>
         <% end %>
-      </dd>
+      </span>
     <% end %>
+  </div>
+  <h2 class="rc-product-name"><%= purchase.item_name %></h2>
+  <p class="rc-price"><%= number_to_currency(purchase.price) %></p>
+  <dl class="rc-contract-details">
+    <dt><%= t("ui.store") %></dt><dd><%= purchase.store_policy.store_name %></dd>
+    <dt><%= t("ui.purchased_on") %></dt><dd><time datetime="<%= purchase.purchase_date.iso8601 %>"><%= l(purchase.purchase_date, format: :long) %></time></dd>
+    <dt data-field="return-deadline"><%= t(awaiting ? "ui.original_return_deadline" : "ui.return_deadline") %></dt><dd><time datetime="<%= purchase.return_by.iso8601 %>"><%= l(purchase.return_by, format: :long) %></time></dd>
   </dl>
   <% if outcome %><p class="rc-outcome"><%= outcome.first %> <time datetime="<%= outcome.last.iso8601 %>"><%= l(outcome.last, format: :long) %></time></p><% end %>
   <div class="rc-card-bottom">
@@ -40,7 +39,7 @@
         <% if purchase.persisted? && respond_to?(:purchase_path) && !expired && quick_actions.key?(purchase.status) %>
           <div class="rc-quick-actions">
             <% quick_actions.fetch(purchase.status).each do |label, status| %>
-              <%= button_to label, purchase_path(purchase), method: :patch, params: { purchase: { status: status }, quick: 1 }, class: "rc-btn rc-btn-outline rc-btn-small", form_class: "rc-quick-action" %>
+              <%= button_to label, purchase_path(purchase), method: :patch, params: { purchase: { status: status }, quick: 1 }, class: "rc-btn rc-btn-outline rc-btn-small", form_class: "rc-quick-action", aria: { label: "#{label}: #{purchase.item_name}" }, data: { turbo_submits_with: "Saving…" } %>
             <% end %>
           </div>
         <% end %>

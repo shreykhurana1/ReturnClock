@@ -43,7 +43,18 @@ class PurchasesController < ApplicationController
     end
 
     if @purchase.save
-      redirect_to purchase_page, notice: "Purchase updated.", status: :see_other
+      if params[:quick].present? && request.format.turbo_stream?
+        streams = []
+        if request.referer.to_s.include?("/dashboard") && %w[keeping refunded].include?(@purchase.status)
+          streams << turbo_stream.remove(@purchase)
+        else
+          streams << turbo_stream.replace(@purchase, partial: "shared/purchase_card", locals: { purchase: @purchase })
+        end
+        streams << turbo_stream.replace("quick-action-status", partial: "shared/quick_action_toast", locals: { message: quick_action_message(@purchase.status) })
+        render turbo_stream: streams
+      else
+        redirect_to purchase_page, notice: "Purchase updated.", status: :see_other
+      end
     elsif params[:quick].present?
       # Status changes from a card go back to that card's page with the reason.
       alert = @purchase.errors.full_messages.to_sentence
@@ -93,6 +104,17 @@ class PurchasesController < ApplicationController
       history_path
     else
       dashboard_path
+    end
+  end
+
+  def quick_action_message(status)
+    case status
+    when "keeping" then "Purchase updated. Marked as kept; view it in History."
+    when "returning" then "Purchase updated. Return started; check the return deadline."
+    when "shipped_back" then "Purchase updated. Marked as shipped back; awaiting refund."
+    when "refund_pending" then "Purchase updated. Awaiting refund."
+    when "refunded" then "Purchase updated. Marked as refunded; view it in History."
+    else "Purchase updated."
     end
   end
 

@@ -112,7 +112,7 @@ RSpec.describe "Purchase status and navigation", type: :request do
     content = menu.at_css(".profile-menu-content")
     expect(content.at_css("p.profile-account-label").text).to eq("Account")
     expect(content.at_css("p.auth-hint").text).to eq(user.email_address)
-    expect(content.at_css("hr")).to be_present
+    expect(content.at_css("hr")).to be_nil
     expect(content.at_css("a[href='#{settings_path}']").text).to eq("Account Settings")
     expect(content.css("span[aria-hidden='true']").length).to eq(2)
     expect(content.at_css("form[action='#{session_path}'] button").text).to eq("Sign Out")

@@ -18,16 +18,15 @@ RSpec.describe "Dashboard cards and History summaries", type: :request do
 
     card = response.parsed_body.at_css(".purchase-card")
     expect(card.at_css("h2").text).to eq("Notebook")
-    expect(card.css("dd").size).to eq(4)
-    expect(card.css("dt").map(&:text)).to eq([ "Store", "Purchased on", "Return deadline", "Deadline timing" ])
-    expect(card.css("dd").last.text.strip).to eq("Due in 30 days")
+    expect(card.css("dd").size).to eq(3)
+    expect(card.css("dt").map(&:text)).to eq([ "Store", "Purchased on", "Return deadline" ])
+    expect(card.at_css(".rc-card-top .rc-days").text.strip).to eq("Due in 30 days")
     expect(card.css("time[datetime='#{purchase.purchase_date.iso8601}']")).not_to be_empty
     expect(card.css("time[datetime='#{purchase.return_by.iso8601}']")).not_to be_empty
   end
 
   [ 1, 6, 7 ].each do |count|
-    it "shows #{count} purchases in deadline order with at most six initially visible" do
-      # Create in reverse deadline order so insertion order cannot satisfy the assertion.
+    it "renders #{count} purchases in deadline order for client-side paging" do
       count.times.to_a.reverse_each do |i|
         user.purchases.create!(item_name: "Purchase #{i}", price: 15,
           purchase_date: Date.current + i, store_policy: policy, status: "active")
@@ -37,11 +36,9 @@ RSpec.describe "Dashboard cards and History summaries", type: :request do
 
       html = response.parsed_body
       expected = count.times.map { |i| "Purchase #{i}" }
-      initial = html.css(".rc-section > .purchase-grid > .purchase-card h2").map(&:text)
-      additional = html.css("details.rc-expand .purchase-card h2").map(&:text)
-      expect(initial).to eq(expected.first(6))
-      expect(additional).to eq(expected.drop(6))
-      expect(html.css("details.rc-expand").size).to eq(count > 6 ? 1 : 0)
+      expect(html.css(".rc-section > .purchase-grid > .purchase-card h2").map(&:text)).to eq(expected)
+      expect(html.css("details.rc-expand")).to be_empty
+      expect(html.at_css("main")["data-rc-purchase-filter-page-size-value"]).to eq("6")
       expect(html.css(".rc-dashboard > .rc-section, .rc-dashboard > .rc-stat-grid").map(&:name)).to eq([ "section", "div" ])
     end
   end

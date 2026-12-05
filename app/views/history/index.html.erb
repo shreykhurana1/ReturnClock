@@ -1,4 +1,4 @@
-<main class="rc-page rc-history" data-controller="rc-purchase-filter">
+<main class="rc-page rc-history" data-controller="rc-purchase-filter rc-list-state" data-rc-purchase-filter-page-size-value="6" data-rc-purchase-filter-scope-value="<%= Current.user.id %>" data-rc-list-state-scope-value="<%= Current.user.id %>" data-action="turbo:submit-start@document->rc-list-state#remember turbo:submit-start@document->rc-purchase-filter#remember turbo:submit-end@document->rc-purchase-filter#finish turbo:submit-end@document->rc-list-state#finish turbo:fetch-request-error@document->rc-purchase-filter#finish turbo:fetch-request-error@document->rc-list-state#finish turbo:before-cache@document->rc-list-state#hideNotice">
   <% purchases = @purchases %>
 
   <div class="rc-page-heading">
@@ -10,6 +10,13 @@
   </div>
   <%= tag.div(localized_flash(flash[:notice]), class: "rc-alert", role: "status") if flash[:notice] %>
   <%= tag.div(flash[:alert], class: "auth-error", role: "alert") if flash[:alert] %>
+
+  <%= render "shared/purchase_tour", auto_start: false if params[:tour] == "history" %>
+  <%= render "shared/updated_purchase_notice" %>
+  <%= render "shared/quick_action_toast", message: nil %>
+  <% if flash[:notice] == "Purchase added." %>
+    <p class="rc-form-helper rc-create-confirmation">Your purchase was saved. Find it by item or store name in the list below. <a href="#history-records-title" class="rc-card-link">View purchase list</a>. Your saved item may be in an expanded group or on a later page.</p>
+  <% end %>
 
   <div class="rc-stat-grid" role="group" aria-label="History overview">
     <div class="card rc-stat">
@@ -35,29 +42,35 @@
   </div>
 
   <section aria-labelledby="history-records-title">
-    <div class="rc-section-heading rc-history-heading">
-      <div>
-        <h2 id="history-records-title"><%= t("ui.history_all_heading") %></h2>
-        <p><%= t("ui.history_all_detail") %></p>
+    <h2 id="history-records-title" class="rc-visually-hidden"><%= t("ui.history_all_heading") %></h2>
+    <% if purchases.any? %>
+      <div class="rc-list-search-row">
+        <%= render "shared/list_search", label: "Search purchases", placeholder: "Item or store name" %>
+        <%= render "shared/pagination", label: "History pages" %>
       </div>
-      <span class="rc-small-count"><%= t("ui.record_count", count: purchases.size) %></span>
+    <% end %>
+    <% if purchases.any? %>
+    <div class="rc-list-toolbar" data-rc-purchase-filter-target="controls" hidden>
+      <div class="rc-filter-row" role="group" aria-label="<%= t('ui.history_filter') %>">
+        <% { "all" => t("ui.all"), "refunded" => t("ui.refunded"), "keeping" => t("ui.keeping"), "expired" => t("ui.expired") }.each do |filter, label| %>
+          <%= button_tag label, type: "button", class: "rc-filter #{'active' if filter == 'all'}", aria: { pressed: filter == "all", controls: "history-records" }, data: { rc_purchase_filter_target: "button", rc_purchase_filter_value: filter, action: "rc-purchase-filter#filter" } %>
+        <% end %>
+        <button type="button" class="rc-card-link rc-reset-filters" data-rc-purchase-filter-target="reset" data-action="rc-purchase-filter#reset" hidden>Reset filters</button>
+      </div>
     </div>
-    <div class="rc-filter-row" role="group" aria-label="<%= t('ui.history_filter') %>">
-      <button type="button" class="rc-filter active" data-rc-purchase-filter-target="button" data-rc-purchase-filter-value="all" data-action="rc-purchase-filter#filter" aria-pressed="true" aria-controls="history-records"><%= t("ui.all") %></button>
-      <button type="button" class="rc-filter" data-rc-purchase-filter-target="button" data-rc-purchase-filter-value="refunded" data-action="rc-purchase-filter#filter" aria-pressed="false" aria-controls="history-records"><%= t("ui.refunded") %></button>
-      <button type="button" class="rc-filter" data-rc-purchase-filter-target="button" data-rc-purchase-filter-value="keeping" data-action="rc-purchase-filter#filter" aria-pressed="false" aria-controls="history-records"><%= t("ui.keeping") %></button>
-      <button type="button" class="rc-filter" data-rc-purchase-filter-target="button" data-rc-purchase-filter-value="expired" data-action="rc-purchase-filter#filter" aria-pressed="false" aria-controls="history-records"><%= t("ui.expired") %></button>
-    </div>
+    <% end %>
     <% if purchases.any? %>
       <div id="history-records" class="purchase-grid rc-card-grid rc-history-grid">
         <%= render partial: "shared/purchase_card", collection: purchases, as: :purchase %>
       </div>
-      <p class="rc-empty-filter" data-rc-purchase-filter-target="empty" role="status" aria-live="polite" hidden><%= t("ui.history_filter_empty") %></p>
+      <p class="rc-empty-filter" data-rc-purchase-filter-target="empty" role="status" hidden><%= t("ui.history_filter_empty") %></p>
     <% else %>
       <div id="history-records" class="card rc-empty">
         <span class="rc-empty-icon" aria-hidden="true">◷</span>
         <h3><%= t("ui.history_empty") %></h3>
         <p><%= t("ui.history_empty_detail") %></p>
+        <p>Kept purchases and active purchases past their return deadline also appear here.</p>
+        <%= link_to "Back to Dashboard", dashboard_path, class: "rc-btn rc-btn-primary rc-empty-action" %>
       </div>
     <% end %>
   </section>

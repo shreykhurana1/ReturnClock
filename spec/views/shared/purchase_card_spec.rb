@@ -27,22 +27,23 @@ RSpec.describe "shared/_purchase_card", type: :view do
       expect(html.css(".rc-contract-details dt").map(&:text)).not_to include("Price")
       expect(html.at_css(".rc-price").text).to eq("$25.00")
       expect(html.css(".rc-card-bottom > .rc-muted")).to be_empty
-      expect(html.css(".rc-days")).to be_empty
-      expect(html.css(".rc-contract-details dt").map(&:text).include?("Deadline timing")).to eq(%w[active returning].include?(status))
+      expect(html.css(".rc-contract-details dt").map(&:text)).not_to include("Deadline timing")
+      expect(html.css(".rc-card-top .rc-days").size).to eq(%w[active returning].include?(status) ? 1 : 0)
       expect(html.css(".rc-card-bottom > .rc-days, .rc-product-symbol")).to be_empty
     end
   end
 
-  { -1 => "danger", 0 => "danger", 2 => "danger", 3 => "warning", 7 => "warning", 8 => "success" }.each do |days, color|
+  { -1 => "danger", 0 => "danger", 1 => "danger", 2 => "danger", 3 => "warning", 7 => "warning", 8 => "success" }.each do |days, color|
     it "uses #{color} for an active purchase with #{days} days left" do
       sample.return_by = Date.current + days
       html = sample_html(previews_enabled: false)
       expect(html.at_css(".rc-card-top .rc-chip-#{color}")).to be_present
       expect(html.css(".rc-card-bottom > .rc-muted")).to be_empty
-      expect(html.css(".rc-days")).to be_empty
       if days >= 0
-        timing = days.zero? ? "Due today" : "Due in #{days} days"
-        expect(html.css(".rc-contract-details dd").last.text.strip).to eq(timing)
+        timing = days.zero? ? "Due today" : "Due in #{days} #{days == 1 ? 'day' : 'days'}"
+        expect(html.at_css(".rc-card-top .rc-days").text.strip).to eq(timing)
+      else
+        expect(html.css(".rc-days")).to be_empty
       end
       expect(html.css(".rc-card-bottom > .rc-days")).to be_empty
       expect(html.at_css(".rc-chip").text).to eq(days < 0 ? "Expired" : "Active")
@@ -60,10 +61,11 @@ RSpec.describe "shared/_purchase_card", type: :view do
         expect(html.at_css(".rc-chip").text).to eq(I18n.t("ui.#{status}"))
         expect(html.at_css(".purchase-card")["data-status"]).to eq(status)
         if status == "returning"
-          expect(html.css(".rc-contract-details dd").last.text.strip).to eq(days.zero? ? "Due today" : "Passed 1 day ago")
+          expect(html.at_css(".rc-card-top .rc-days").text.strip).to eq(days.zero? ? "Due today" : "Passed 1 day ago")
         elsif %w[shipped_back refund_pending].include?(status)
           expect(html.css(".rc-contract-details dt").last.text).to eq("Original return deadline")
           expect(html.css(".rc-contract-details time").last["datetime"]).to eq(sample.return_by.iso8601)
+          expect(html.css(".rc-days")).to be_empty
         end
       end
     end

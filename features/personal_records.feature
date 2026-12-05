@@ -30,7 +30,7 @@ Feature: Find my purchases by return urgency
     Then the available store policies should be:
       | Campus Store — 30 days |
 
-  Scenario: Keep overdue refunds actionable and show upcoming deadlines in order
+  Scenario: Prioritize upcoming deadlines while keeping overdue refunds actionable
     Given an account exists for "shopper@example.com" with password "Password1!"
     And the account "shopper@example.com" has these purchases:
       | item               | store        | return window | days ago | status         |
@@ -44,10 +44,10 @@ Feature: Find my purchases by return urgency
     When I follow "Sign In"
     And I sign in with email "shopper@example.com" and password "Password1!"
     Then the purchases should appear in this order:
-      | Shipped Return     |
-      | Refund In Progress |
       | Due Today          |
       | Later Return       |
+      | Shipped Return     |
+      | Refund In Progress |
     And I should not see a purchase named "Expired Return"
     And I should not see a purchase named "Completed Return"
     When I follow "History"

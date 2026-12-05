@@ -133,7 +133,8 @@ RSpec.describe "Read-only purchase pages", type: :request do
     card = response.parsed_body.at_css(".purchase-card")
     expect(card.at_css("h2").text).to eq("Textbook")
     expect(card.css("dd").map { |detail| detail.text.strip })
-      .to eq([ "Campus Store", "September 30, 2026", "October 30, 2026", "Due in 2 days" ])
+      .to eq([ "Campus Store", "September 30, 2026", "October 30, 2026" ])
+    expect(card.at_css(".rc-card-top .rc-days").text.strip).to eq("Due in 2 days")
     expect(card.css("time").map { |time| time["datetime"] }).to eq([ "2026-09-30", "2026-10-30" ])
   end
 

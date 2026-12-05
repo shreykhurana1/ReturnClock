@@ -1,0 +1,7 @@
+<form class="rc-list-search" role="search" data-action="submit->rc-purchase-filter#search" data-rc-purchase-filter-target="controls" hidden>
+  <label for="rc-list-query"><%= label %></label>
+  <input id="rc-list-query" type="search" autocomplete="off" class="form-control" placeholder="<%= placeholder %>" maxlength="255" data-rc-purchase-filter-target="query">
+  <button type="submit" class="rc-btn rc-btn-outline">Search</button>
+  <button type="button" class="rc-card-link" data-action="rc-purchase-filter#clear" data-rc-purchase-filter-target="clear" hidden>Clear search</button>
+  <%= yield if block_given? %>
+</form>

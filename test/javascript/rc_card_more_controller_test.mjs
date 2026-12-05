@@ -9,6 +9,7 @@ function makeController() {
   const controller = new CardMore()
   const inside = {}
   controller.element = { open: true, contains: target => target === inside }
+  controller.hasSelectionTarget = controller.hasConfirmTarget = true
   controller.savedStatusValue = "active"
   controller.selectionTarget = { value: "active" }
   controller.confirmTarget = { disabled: false }
@@ -50,6 +51,7 @@ test("Escape dismisses an open panel and restores focus to its trigger", () => {
   const { controller } = makeController()
   let focusCount = 0
   let prevented = false
+  controller.hasTriggerTarget = true
   controller.triggerTarget = { focus() { focusCount += 1 } }
   controller.selectionTarget.value = "keeping"
 
@@ -77,4 +79,22 @@ test("confirmation is available and submits only when the selection differs", ()
   assert.equal(controller.confirmTarget.disabled, false)
   controller.submit(event)
   assert.equal(prevents, 1)
+})
+
+test("account disclosure works without status fields", () => {
+  const controller = new CardMore()
+  let focused = false
+  let prevented = false
+  let stopped = false
+  controller.element = { open: true, querySelector: selector => {
+    assert.equal(selector, "summary")
+    return { focus: () => { focused = true } }
+  } }
+  controller.connect()
+  controller.closeOnEscape({ preventDefault: () => { prevented = true }, stopPropagation: () => { stopped = true } })
+  assert.equal(controller.element.open, false)
+  assert.equal(focused, true)
+  assert.equal(prevented, true)
+  assert.equal(stopped, true)
+  controller.closeOnEscape({})
 })
