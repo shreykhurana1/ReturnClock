@@ -20,6 +20,8 @@ class Purchase < ApplicationRecord
   belongs_to :store_policy
   has_many :reminder_deliveries
 
+  scope :genuine, -> { where(onboarding_sample: false) }
+
   before_save :record_status_dates
   before_save :clear_reminder_on_deadline_change, if: :will_save_change_to_return_by?
   before_validation :default_price

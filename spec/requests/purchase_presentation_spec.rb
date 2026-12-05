@@ -36,10 +36,11 @@ RSpec.describe "Dashboard cards and History summaries", type: :request do
 
       html = response.parsed_body
       expected = count.times.map { |i| "Purchase #{i}" }
-      expect(html.css(".rc-section > .purchase-grid > .purchase-card h2").map(&:text)).to eq(expected)
+        expect(html.css("#deadline-purchase-list > .purchase-grid > .purchase-card h2").map(&:text)).to eq(expected)
       expect(html.css("details.rc-expand")).to be_empty
       expect(html.at_css("main")["data-rc-purchase-filter-page-size-value"]).to eq("6")
-      expect(html.css(".rc-dashboard > .rc-section, .rc-dashboard > .rc-stat-grid").map(&:name)).to eq([ "section", "div" ])
+      expect(html.css(".rc-dashboard > #upcoming-purchases, .rc-dashboard > .rc-stat-grid").map { |node| node["class"] })
+        .to eq([ "rc-section", "rc-stat-grid" ])
     end
   end
 

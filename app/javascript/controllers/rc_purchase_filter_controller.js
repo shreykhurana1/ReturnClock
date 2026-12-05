@@ -154,7 +154,8 @@ export default class extends Controller {
     this.totalPages = pages
     this.state.page = Math.min(this.state.page, pages)
     const start = (this.state.page - 1) * size
-    const visible = new Set(matches.slice(start, start + size))
+    const pageCards = matches.slice(start, start + size)
+    const visible = new Set(pageCards)
 
     this.cardTargets.forEach(card => { card.hidden = !visible.has(card) })
     this.buttonTargets.forEach(button => {
@@ -206,8 +207,8 @@ export default class extends Controller {
     this.element.querySelectorAll(".rc-refund-group").forEach(group => {
       group.hidden = !Array.from(group.querySelectorAll("[data-rc-purchase-filter-target~=card]")).some(card => visible.has(card))
     })
-    this.groupHeadingTargets.forEach(heading => {
-      heading.hidden = !matches.some(card => ["active", "returning"].includes(card.dataset.status))
+    this.groupHeadingTargets.forEach(group => {
+      group.hidden = !pageCards.some(card => group.contains(card))
     })
     this.writeUrl()
   }

@@ -12,6 +12,9 @@ RSpec.describe "Deadline alert settings", type: :request do
   it "defaults to 2 days before and saves a new lead time" do
     get settings_path
     expect(selected_option).to eq("2 days before")
+    expect(response.parsed_body.css("#alerts legend").map(&:text)).to eq([ "Deadline timing", "Email reminders" ])
+    expect(response.parsed_body.at_css(".rc-deadline-email-status").text).to include("Your registered email is unverified.",
+      "Enabled when email reminders are on and your address is verified.")
 
     patch settings_path, params: { user: { reminder_days_before: 7 } }
     expect(response).to redirect_to(settings_path(section: "alerts", anchor: "alerts"))
@@ -72,6 +75,7 @@ RSpec.describe "Deadline alert settings", type: :request do
     get settings_path
     expect(response.parsed_body.at_css("#alerts select")).to be_present
     expect(response.parsed_body.at_css("#user_email_reminders_opted_in")).to be_present
+    expect(response.parsed_body.at_css(".rc-deadline-email-status").text).to include("Automatic reminder delivery is currently paused.")
 
     patch settings_path, params: { user: { email_reminders_opted_in: "1" } }
     follow_redirect!
@@ -79,6 +83,17 @@ RSpec.describe "Deadline alert settings", type: :request do
     expect(html.at_css("#alerts [role='status']").text).to include("Settings updated.")
     expect(html.at_css("#alerts [role='alert']").text).to include("Confirmation emails are currently unavailable")
     expect(html.at_css("#alerts form[action='#{request_reminder_email_confirmation_path}']")).to be_nil
+  end
+
+  it "distinguishes pilot availability from automatic delivery" do
+    allow(Rails.configuration.x).to receive(:reminder_email_mode).and_return("pilot")
+    allow(Rails.configuration.x).to receive(:reminder_email_pilot_recipients).and_return([ user.email_address ])
+    get settings_path
+    expect(response.parsed_body.at_css(".rc-deadline-email-status").text).to include("Automatic delivery is paused.", "eligible for pilot reminders")
+
+    allow(Rails.configuration.x).to receive(:reminder_email_pilot_recipients).and_return([])
+    get settings_path
+    expect(response.parsed_body.at_css(".rc-deadline-email-status").text).to include("Automatic reminder delivery is currently paused.")
   end
 
   it "turns cards red using the chosen lead time" do

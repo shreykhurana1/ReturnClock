@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_045931) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_190000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -27,6 +27,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_045931) do
     t.date "returned_at"
     t.date "refunded_at"
     t.datetime "reminded_at"
+    t.boolean "onboarding_sample", default: false, null: false
     t.index ["store_policy_id"], name: "index_purchases_on_store_policy_id"
     t.index ["user_id"], name: "index_purchases_on_user_id"
     t.check_constraint "price >= 0::numeric", name: "purchases_price_non_negative"

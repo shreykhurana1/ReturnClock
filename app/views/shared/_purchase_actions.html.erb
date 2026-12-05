@@ -12,10 +12,15 @@
     <div class="rc-card-more-panel">
       <%# Use the same allowed statuses as Edit Purchase; submit only the status field. %>
       <% status_options = Purchase::STATUSES.map { |state| [status_names.fetch(state), state] } %>
+      <% saved_status_id = dom_id(purchase, :saved_status) %>
+      <p id="<%= saved_status_id %>" class="rc-saved-status">
+        <%= t("ui.saved_status") %> <strong><%= status_names.fetch(purchase.status) %></strong>
+        <% if expired %><span><%= t("ui.expired_status_help") %></span><% end %>
+      </p>
       <%= form_with(url: purchase_path(purchase), method: :patch, scope: :purchase, namespace: dom_id(purchase, :status), class: "rc-status-mini-form", local: true, data: { action: "submit->rc-card-more#submit" }) do |form| %>
         <%= form.label :status, t("ui.new_status"), class: "form-label" %>
         <%= form.select :status, status_options, { selected: purchase.status, include_blank: false },
-              { class: "form-select", data: { rc_card_more_target: "selection", action: "change->rc-card-more#sync" } } %>
+              { class: "form-select", aria: { describedby: saved_status_id }, data: { rc_card_more_target: "selection", action: "change->rc-card-more#sync" } } %>
         <%= form.submit t("ui.confirm_status"), class: "rc-btn rc-btn-primary rc-btn-small", data: { rc_card_more_target: "confirm", turbo_submits_with: "Saving…" } %>
       <% end %>
     </div>

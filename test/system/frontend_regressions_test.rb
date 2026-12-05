@@ -257,26 +257,72 @@ class FrontendRegressionsTest < ApplicationSystemTestCase
 
   test "card quick actions walk a purchase through the return and move it to history" do
     policy = @user.store_policies.create!(store_name: "Campus Store", window_days: 30)
-    @user.purchases.create!(store_policy: policy, item_name: "Boots", price: 80, purchase_date: Date.current - 5)
+    purchase = @user.purchases.create!(store_policy: policy, item_name: "Boots", price: 80, purchase_date: Date.current - 29)
     visit dashboard_path
+    page.execute_script("window.quickActionDocument = document.querySelector('header')")
+    assert_selector "#deadline-purchase-list .purchase-card .rc-chip-danger", exact_text: "Active"
+    assert_dashboard_totals "1", "1", "$80.00", "$0.00"
 
     within(".purchase-card", text: "Boots") { click_button "Return it" }
     assert_selector "#quick-action-status", text: "Return started"
     assert_current_path dashboard_path
+    assert_dashboard_totals "1", "0", "$80.00", "$0.00"
+    assert_equal "returning", purchase.reload.status
     within(".purchase-card", text: "Boots") do
       assert_selector ".rc-chip", text: "Returning"
       assert_no_button "Keep it"
       click_button "Sent it back"
     end
     assert_selector "#quick-action-status", text: "shipped back"
-    within(".purchase-card", text: "Boots") do
+    assert_no_selector "#deadline-purchases"
+    assert_no_selector "#deadline-purchase-list .purchase-card", text: "Boots"
+    assert_dashboard_totals "1", "0", "$0.00", "$0.00"
+    assert_equal "shipped_back", purchase.reload.status
+    within(".rc-refund-group .purchase-card", text: "Boots") do
+      assert_selector ".rc-chip", exact_text: "Shipped back"
       assert_selector ".rc-outcome", text: "Shipped back on"
       click_button "Refund received"
     end
     assert_selector "#quick-action-status", text: "Marked as refunded"
     assert_current_path dashboard_path
     assert_no_selector ".purchase-card", text: "Boots"
+    assert_selector ".rc-empty", text: "No actionable purchases yet."
+    assert_no_selector ".rc-refund-group"
+    assert_dashboard_totals "0", "0", "$0.00", "$80.00"
+    assert_equal "refunded", purchase.reload.status
+    assert page.evaluate_script("window.quickActionDocument === document.querySelector('header')")
+    click_link "History", exact: true
+    within(".purchase-card", text: "Boots") { assert_selector ".rc-chip", exact_text: "Refunded" }
   end
+
+  test "keeping a purchase updates Dashboard search results and clamps the current page" do
+    policy = @user.store_policies.create!(store_name: "Campus Store", window_days: 30)
+    7.times do |i|
+      @user.purchases.create!(store_policy: policy, item_name: "Notebook #{i}", price: 10, purchase_date: Date.current - 25 + i)
+    end
+    @user.purchases.create!(store_policy: policy, item_name: "Unrelated pen", price: 5, purchase_date: Date.current)
+    visit dashboard_path
+    fill_in "Search purchases", with: "Notebook"
+    click_button "Search", exact: true
+    click_button "Next page"
+    assert_text "Page 2 of 2"
+    within(".purchase-card", text: "Notebook 6") { click_button "Keep it" }
+
+    assert_selector "#quick-action-status", text: "Marked as kept"
+    assert_field "Search purchases", with: "Notebook"
+    assert_selector ".purchase-card", count: 6
+    assert_no_text "Unrelated pen"
+    assert_no_text "Page 2 of 2"
+    assert_current_path dashboard_path
+    assert_dashboard_totals "7", "3", "$65.00", "$0.00"
+  end
+
+  def assert_dashboard_totals(*values)
+    values.each_with_index do |value, index|
+      assert_selector ".rc-stat:nth-child(#{index + 1}) strong", exact_text: value
+    end
+  end
+  private :assert_dashboard_totals
 
   test "changing the alert lead time in Settings recolours the dashboard card" do
     policy = @user.store_policies.create!(store_name: "Campus Store", window_days: 30)
@@ -333,9 +379,11 @@ class FrontendRegressionsTest < ApplicationSystemTestCase
 
     within(".purchase-card", text: "Boots") do
       find(".rc-card-more summary").send_keys(:enter)
+      assert_selector ".rc-saved-status strong", exact_text: "Active"
       assert_select "New status", selected: "Active"
       assert_button "Confirm status", disabled: true
       select "Keeping", from: "New status"
+      assert_selector ".rc-saved-status strong", exact_text: "Active"
       assert_button "Confirm status", disabled: false
       find_field("New status").send_keys(:escape)
       assert_no_selector ".rc-card-more[open]"
@@ -375,7 +423,7 @@ class FrontendRegressionsTest < ApplicationSystemTestCase
     [ 320, 390, 720, 1400 ].each do |width|
       page.current_window.resize_to(width, 1000)
       assert page.evaluate_script(<<~JS), "Upcoming purchases must appear above statistics at #{width}px"
-        document.querySelector('[aria-labelledby="upcoming-purchases"]').getBoundingClientRect().bottom <=
+        document.querySelector('#upcoming-purchases').getBoundingClientRect().bottom <=
           document.querySelector('.rc-stat-grid').getBoundingClientRect().top
       JS
       problems = page.evaluate_script(<<~JS)

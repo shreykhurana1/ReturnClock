@@ -39,7 +39,9 @@ RSpec.describe "Merged frontend workflow safeguards", type: :request do
     end
     expired_select = html.at_css("[data-status='expired'] .rc-status-mini-form select")
     expect(expired_select.at_css("option[selected]")["value"]).to eq("active")
-    expect(html.at_css("[data-status='expired'] .rc-saved-status")).to be_nil
+    saved_status = html.at_css("[data-status='expired'] .rc-saved-status")
+    expect(saved_status.text.squish).to include("Saved status Active", "Expired means the deadline passed.")
+    expect(expired_select["aria-describedby"]).to eq(saved_status["id"])
 
     get dashboard_path
     expect(response.parsed_body.css(".purchase-card").map { |card| card["data-status"] })
@@ -85,7 +87,11 @@ RSpec.describe "Merged frontend workflow safeguards", type: :request do
     html = response.parsed_body
     expect(html.at_css("main").text).to include("Changing your password signs you out on all devices.")
     expect(html.at_css(".rc-profile-line").text).to include(user.email_address)
-    expect(html.css("main form").map { |form| form["action"] }).to eq([ settings_path, settings_password_path ])
+    fallback = html.at_css("form[action='#{settings_path(anchor: "security")}']")
+    expect(fallback["method"]).to eq("get")
+    expect(fallback.at_css("input[name='change_password']")["value"]).to eq("1")
+    expect(html.at_css("dialog form")["action"]).to eq(settings_password_path)
+    expect(html.css("main form").map { |form| form["action"] }).to eq([ settings_path, settings_path(anchor: "security"), settings_password_path ])
     expect(html.css("main input[type='password']").length).to eq(3)
   end
 

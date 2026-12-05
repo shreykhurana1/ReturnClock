@@ -2,7 +2,7 @@ class PurchaseReminder
   def self.eligible(recipient: nil)
     today = Time.current.utc.to_date
     # The UTC window is only a prefilter. Each owner's local date is checked below.
-    purchases = Purchase.joins(:user).includes(:user)
+    purchases = Purchase.genuine.joins(:user).includes(:user)
       .where(status: Purchase::OPEN_STATUSES, reminded_at: nil, returned_at: nil, refunded_at: nil,
              return_by: (today - 1)..(today + User::REMINDER_OPTIONS.values.max + 1))
       .where(users: { email_reminders_opted_in: true })
@@ -15,6 +15,8 @@ class PurchaseReminder
   end
 
   def self.eligible_now?(purchase)
+    return false if purchase.onboarding_sample?
+
     owner = purchase.user
     return false unless owner&.email_reminders_opted_in? && owner.reminder_email_verified_address == owner.email_address
     return false unless Purchase::OPEN_STATUSES.include?(purchase.status)

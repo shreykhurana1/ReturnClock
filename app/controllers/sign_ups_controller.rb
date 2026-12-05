@@ -26,11 +26,11 @@ class SignUpsController < ApplicationController
     return unless policy.persisted?
 
     user.purchases.create(item_name: "Sample purchase", price: 49.99, purchase_date: Date.current - 25,
-      status: "active", store_policy: policy)
+      status: "active", store_policy: policy, onboarding_sample: true)
     user.purchases.create(item_name: "Sample refunded purchase", price: 29.99, purchase_date: Date.current - 20,
-      status: "refunded", store_policy: policy)
+      status: "refunded", store_policy: policy, onboarding_sample: true)
     user.purchases.create(item_name: "Sample kept purchase", price: 39.99, purchase_date: Date.current - 12,
-      status: "keeping", store_policy: policy)
+      status: "keeping", store_policy: policy, onboarding_sample: true)
   end
 
   def sign_up_params

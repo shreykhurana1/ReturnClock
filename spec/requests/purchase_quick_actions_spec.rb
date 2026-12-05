@@ -30,6 +30,18 @@ RSpec.describe "Card quick actions and dashboard totals", type: :request do
     expect(response.parsed_body.css(".purchase-card").map { |card| quick_labels(card) }).to all(be_empty)
   end
 
+  it "explains why an expired card still has Active as its saved status" do
+    purchase = add_purchase(purchase_date: Date.current - 40)
+    get history_path
+    card = response.parsed_body.at_css("#purchase_#{purchase.id}")
+    expect(card.at_css(".rc-chip").text).to eq("Expired")
+    saved_status = card.at_css(".rc-saved-status")
+    expect(saved_status.text.squish).to eq("Saved status Active Expired means the deadline passed. The saved status is still Active.")
+    expect(card.at_css("select")["aria-describedby"]).to eq(saved_status["id"])
+    expect(card.at_css("select option[selected]")["value"]).to eq("active")
+    expect(card.css("select option").map { |option| option["value"] }).to eq(Purchase::STATUSES)
+  end
+
   it "changes the status in one click and records the dates" do
     purchase = add_purchase(status: "returning")
     patch purchase_path(purchase), params: { purchase: { status: "shipped_back" }, quick: 1 }
@@ -61,10 +73,25 @@ RSpec.describe "Card quick actions and dashboard totals", type: :request do
     add_purchase(status: "shipped_back", price: 50)
     get dashboard_path
     stats = response.parsed_body.css(".rc-stat").map(&:text).join(" ")
-    expect(stats).to include("Money at risk", "$50.00", "Amount saved")
-    savings = response.parsed_body.css(".rc-stat").find { |stat| stat.at_css(".rc-stat-title").text == "Amount saved" }
-    expect(savings.at_css("strong").text).to eq("$0.00")
+    expect(stats).to include("Money at risk", "$50.00", "Value of refunded items")
+    refunded_value = response.parsed_body.css(".rc-stat").find { |stat| stat.at_css(".rc-stat-title").text == "Value of refunded items" }
+    expect(refunded_value.at_css("strong").text).to eq("$0.00")
     expect(stats).not_to include("Tracked purchase value")
+  end
+
+  it "totals the signed-in user's original refunded purchase prices, excluding examples" do
+    add_purchase(status: "refunded", price: 23.45)
+    add_purchase(status: "refunded", price: 12.55, item_name: "Refunded book")
+    add_purchase(status: "refunded", price: 29.99, onboarding_sample: true)
+    add_purchase(status: "keeping", price: 30)
+    other = User.create!(email_address: "private-refund@example.test", password: "Password1!")
+    other_policy = other.store_policies.create!(store_name: "Campus Store", window_days: 30)
+    other.purchases.create!(store_policy: other_policy, status: "refunded", price: 90, purchase_date: Date.current, item_name: "Private refund")
+
+    get dashboard_path
+    refunded_value = response.parsed_body.css(".rc-stat").find { |stat| stat.at_css(".rc-stat-title").text == "Value of refunded items" }
+    expect(refunded_value.at_css("strong").text).to eq("$36.00")
+    expect(refunded_value.at_css(".rc-stat-detail").text).to include("Original purchase prices", "excluding examples", "Refund amounts are not verified.")
   end
 
   it "describes overdue returns included in Money at risk without changing classification" do
