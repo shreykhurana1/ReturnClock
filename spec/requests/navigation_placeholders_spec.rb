@@ -33,7 +33,8 @@ RSpec.describe "Navigation placeholders", type: :request do
 
     account = response.parsed_body.at_css("#account")
     expect(account.at_css(".rc-profile-line div > span").text).to eq("Email address")
-    expect(account.at_css("a[href='mailto:#{user.email_address}']").text).to eq(user.email_address)
+    expect(account.at_css(".rc-profile-line strong").text).to eq(user.email_address)
+    expect(account.css(".rc-profile-line a")).to be_empty
     expect(account.at_css(".rc-profile-avatar[aria-hidden='true']").text).to eq("S")
     expect(account.text).not_to include("Current account", "ReturnClock user")
     expect(response.body).not_to include(other_user.email_address)

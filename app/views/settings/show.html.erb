@@ -29,7 +29,7 @@
           <span class="rc-profile-avatar" aria-hidden="true"><%= Current.user.email_address.first.upcase %></span>
           <div>
             <span><%= t("ui.email_address") %></span>
-            <strong><%= mail_to Current.user.email_address %></strong>
+            <strong><%= Current.user.email_address %></strong>
           </div>
         </div>
       </section>
