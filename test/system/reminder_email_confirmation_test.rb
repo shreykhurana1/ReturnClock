@@ -32,6 +32,7 @@ class ReminderEmailConfirmationTest < ApplicationSystemTestCase
     message = ActionMailer::Base.deliveries.sole
     assert_equal [ email ], message.to
     assert_checked_field "Email me return deadline reminders"
+    assert_selector "#alerts .rc-deadline-email-status", text: "Your registered email is awaiting verification."
     click_button "Request another confirmation email"
     assert_selector "#alerts [role='status']", text: "Please wait before requesting another confirmation email."
     assert_alert_feedback_visible
@@ -51,6 +52,7 @@ class ReminderEmailConfirmationTest < ApplicationSystemTestCase
     assert_selector "#alerts [role='status']", text: "Your email is confirmed for ReturnClock reminders."
     assert_alert_feedback_visible
     assert_checked_field "Email me return deadline reminders"
+    assert_selector "#alerts .rc-deadline-email-status", text: "Your registered email is verified for reminders."
   ensure
     controller.allow_forgery_protection = original_protection
     SettingsController.allow_forgery_protection = original_settings_protection

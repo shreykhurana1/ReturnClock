@@ -18,12 +18,12 @@ RSpec.describe "Frontend list presentation", type: :request do
     get dashboard_path
 
     html = response.parsed_body
-    expect(html.css(".rc-section > .purchase-grid .purchase-card h2").map(&:text)).to eq([ "Due today", "Returning tomorrow" ])
+    expect(html.css("#deadline-purchase-list .purchase-card h2").map(&:text)).to eq([ "Due today", "Returning tomorrow" ])
     expect(html.css(".rc-refund-group .purchase-grid .purchase-card").size).to eq(7)
     metric = html.css(".rc-stat").find { |card| card.at_css(".rc-stat-title").text == "Due within 7 days" }
     expect(metric.at_css("strong").text).to eq("1")
-    savings = html.css(".rc-stat").find { |card| card.at_css(".rc-stat-title").text == "Amount saved" }
-    expect(savings.at_css("strong").text).to eq("$0.00")
+    refunded_value = html.css(".rc-stat").find { |card| card.at_css(".rc-stat-title").text == "Value of refunded items" }
+    expect(refunded_value.at_css("strong").text).to eq("$0.00")
   end
 
   it "renders all existing history records and the client pager without changing server filtering" do

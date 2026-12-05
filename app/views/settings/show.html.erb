@@ -39,6 +39,7 @@
 
       <% password_user = @user || Current.user %>
       <% password_errors = password_user.errors.any? { |error| %i[base current_password password password_confirmation].include?(error.attribute) } %>
+      <% inline_password = params[:change_password] == "1" %>
       <section id="security" class="card rc-setting-panel" aria-labelledby="rc-security-heading"
                data-controller="rc-password-dialog" data-rc-password-dialog-open-value="<%= password_errors %>">
         <div class="rc-setting-head">
@@ -47,19 +48,24 @@
             <p><%= t("ui.security_intro") %></p>
           </div>
         </div>
-        <button type="button" class="rc-btn rc-btn-outline" data-rc-password-dialog-target="trigger" data-action="rc-password-dialog#open">Change password</button>
-        <dialog class="rc-dialog rc-dialog-small" data-rc-password-dialog-target="dialog" aria-labelledby="password-dialog-title"
-                data-action="click->rc-password-dialog#backdrop cancel->rc-password-dialog#cancel">
-          <div class="rc-dialog-shell">
-            <div class="rc-dialog-head">
-              <h2 id="password-dialog-title">Change password</h2>
-              <button type="button" class="rc-dialog-close" aria-label="Close" data-action="rc-password-dialog#close">×</button>
+        <% if inline_password %>
+          <%= render "settings/password_form", user: password_user, inline: true %>
+        <% else %>
+          <%= button_to "Change password", settings_path(anchor: "security"), method: :get, params: { change_password: 1 },
+                class: "rc-btn rc-btn-outline", data: { rc_password_dialog_target: "trigger", action: "rc-password-dialog#open" } %>
+          <dialog class="rc-dialog rc-dialog-small" data-rc-password-dialog-target="dialog" aria-labelledby="password-dialog-title"
+                  data-action="click->rc-password-dialog#backdrop cancel->rc-password-dialog#cancel">
+            <div class="rc-dialog-shell">
+              <div class="rc-dialog-head">
+                <h2 id="password-dialog-title">Change password</h2>
+                <button type="button" class="rc-dialog-close" aria-label="Close" data-action="rc-password-dialog#close">×</button>
+              </div>
+              <div class="rc-dialog-body">
+                <%= render "settings/password_form", user: password_user %>
+              </div>
             </div>
-            <div class="rc-dialog-body">
-              <%= render "settings/password_form", user: password_user %>
-            </div>
-          </div>
-        </dialog>
+          </dialog>
+        <% end %>
       </section>
 
       <section id="tour" class="card rc-setting-panel" aria-labelledby="rc-tour-settings-heading">

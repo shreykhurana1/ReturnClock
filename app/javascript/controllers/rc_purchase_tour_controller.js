@@ -99,7 +99,7 @@ export default class extends Controller {
     // Highlight individual controls, not a whole multi-row card or stat grid.
     const candidates = [
       ["add", dashboard.querySelector(".rc-page-heading a.rc-btn"), "Add a purchase", "Record a real purchase and its store policy. You can create a policy inside the editor."],
-      ["overview", dashboard.querySelector(".rc-stat-grid .rc-stat"), "Your overview", "This overview shows tracked purchases, active purchases due within seven days, money at risk and the amount saved from completed refunds."],
+      ["overview", dashboard.querySelector(".rc-stat-grid .rc-stat"), "Your overview", "This overview shows tracked purchases, active purchases due within seven days, money at risk and the original value of items marked refunded, excluding examples."],
       ["deadline", card?.querySelector("[data-field=return-deadline]")?.nextElementSibling, "Return deadline", "Check the calculated deadline against the actual store policy."],
       ["status", card?.querySelector(".rc-quick-actions button") || card?.querySelector(".rc-status-trigger"), "Update the status", "Use the available status actions when you decide to keep, return or finish a refund. This tour will not activate them."],
       ["manage", card?.querySelector(".rc-card-actions a[href]"), "Manage a purchase", "Use Edit to update details. The purchase card also has a separate Delete action; only change real information."],

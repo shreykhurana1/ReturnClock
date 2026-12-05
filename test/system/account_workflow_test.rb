@@ -126,6 +126,41 @@ class AccountWorkflowTest < ApplicationSystemTestCase
     assert_text "Password changed. Please sign in again."
   end
 
+  test "a shopper can correct and submit the same password form without JavaScript" do
+    user = User.create!(email_address: "inline-password@example.test", password: "Password1!")
+    page.driver.browser.execute_cdp("Emulation.setScriptExecutionDisabled", value: true)
+    visit new_session_path
+    fill_in "Email", with: user.email_address
+    fill_in "Password", with: "Password1!"
+    click_button "Sign In"
+    assert_current_path dashboard_path
+    visit settings_path
+
+    click_button "Change password"
+    assert_no_selector "dialog[open]"
+    within("#security") do
+      fill_in "Current Password", with: "WrongPassword1!"
+      fill_in "New Password", with: "Different2!", exact: true
+      fill_in "Confirm New Password", with: "Different2!"
+      click_button "Save new password"
+      assert_text "Current password is incorrect."
+    end
+    assert user.reload.authenticate("Password1!")
+
+    within("#security") do
+      fill_in "Current Password", with: "Password1!"
+      fill_in "New Password", with: "Different2!", exact: true
+      fill_in "Confirm New Password", with: "Different2!"
+      click_button "Save new password"
+    end
+    assert_current_path new_session_path
+    assert_text "Password changed. Please sign in again."
+    assert user.reload.authenticate("Different2!")
+    assert_empty user.sessions
+  ensure
+    page.driver.browser.execute_cdp("Emulation.setScriptExecutionDisabled", value: false)
+  end
+
   test "an existing empty account has direct navigation at desktop and mobile widths" do
     user = User.create!(email_address: "old-empty@example.com", password: "Password1!")
     visit new_session_path

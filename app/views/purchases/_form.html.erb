@@ -23,6 +23,9 @@
 } %>
 
 <%= form_with(model: purchase, class: "rc-purchase-form", local: true, data: form_data, **(preview ? { url: "#", method: :get, namespace: "rc-preview" } : {})) do |form| %>
+  <% if purchase.onboarding_sample? %>
+    <p class="rc-form-helper">Edits to this onboarding example stay in your account and never send reminders. Add a new purchase to track a real item.</p>
+  <% end %>
   <% unless preview %>
     <%# Keep Enter submitting the purchase rather than the policy handoff button. %>
     <button type="submit" hidden <%= "disabled" if policies.empty? %>></button>

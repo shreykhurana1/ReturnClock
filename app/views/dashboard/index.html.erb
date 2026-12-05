@@ -1,9 +1,7 @@
-<main class="rc-page rc-dashboard" data-controller="rc-purchase-filter rc-list-state" data-rc-purchase-filter-page-size-value="6" data-rc-purchase-filter-scope-value="<%= Current.user.id %>" data-rc-list-state-scope-value="<%= Current.user.id %>" data-action="turbo:submit-start@document->rc-list-state#remember turbo:submit-start@document->rc-purchase-filter#remember turbo:submit-end@document->rc-purchase-filter#finish turbo:submit-end@document->rc-list-state#finish turbo:fetch-request-error@document->rc-purchase-filter#finish turbo:fetch-request-error@document->rc-list-state#finish turbo:before-cache@document->rc-list-state#hideNotice">
+<main id="dashboard" class="rc-page rc-dashboard" data-controller="rc-purchase-filter rc-list-state" data-rc-purchase-filter-page-size-value="6" data-rc-purchase-filter-scope-value="<%= Current.user.id %>" data-rc-list-state-scope-value="<%= Current.user.id %>" data-action="turbo:submit-start@document->rc-list-state#remember turbo:submit-start@document->rc-purchase-filter#remember turbo:submit-end@document->rc-purchase-filter#finish turbo:submit-end@document->rc-list-state#finish turbo:fetch-request-error@document->rc-purchase-filter#finish turbo:fetch-request-error@document->rc-list-state#finish turbo:before-cache@document->rc-list-state#hideNotice">
   <% purchases = @purchases %>
   <% active = purchases.select { |purchase| purchase.status == "active" } %>
-  <% visible = purchases %>
-  <% deadlines = visible.select { |purchase| Purchase::OPEN_STATUSES.include?(purchase.status) } %>
-  <% awaiting = visible.reject { |purchase| Purchase::OPEN_STATUSES.include?(purchase.status) } %>
+  <% deadlines, awaiting = purchases.partition { |purchase| Purchase::OPEN_STATUSES.include?(purchase.status) } %>
   <% has_purchases = purchases.any? || Current.user.purchases.exists? %>
 
   <div class="rc-page-heading">
@@ -24,7 +22,7 @@
 
   <%= render "shared/purchase_tour", auto_start: @start_tour %>
   <%= render "shared/updated_purchase_notice" %>
-  <%= render "shared/quick_action_toast", message: nil %>
+  <%= render "shared/quick_action_toast", message: @quick_action_message %>
   <% if flash[:notice] == "Purchase added." %>
     <p class="rc-form-helper rc-create-confirmation">Your purchase was saved. Find it by item or store name in the list below. <a href="#upcoming-purchases" class="rc-card-link">View purchase list</a>. Your saved item may be in an expanded group or on a later page.</p>
   <% end %>
@@ -34,42 +32,47 @@
       <%= render "shared/pagination", label: "Dashboard pages" %>
     </div>
   <% end %>
-  <section class="rc-section" aria-labelledby="upcoming-purchases">
-    <div class="rc-section-heading">
-      <div>
-        <h2 id="upcoming-purchases"><%= t("ui.upcoming") %></h2>
-      </div>
-    </div>
-    <% if visible.any? %>
-      <% if deadlines.any? %>
-      <div class="purchase-grid rc-card-grid">
-        <%= render partial: "shared/purchase_card", collection: deadlines, as: :purchase %>
-      </div>
-      <% end %>
-      <% if awaiting.any? %>
-        <div class="rc-refund-group" aria-labelledby="awaiting-refunds">
-          <h3 id="awaiting-refunds" class="rc-list-group-title">Awaiting refunds</h3>
-          <div class="purchase-grid rc-card-grid">
-            <%= render partial: "shared/purchase_card", collection: awaiting, as: :purchase %>
+  <div id="upcoming-purchases" class="rc-section">
+    <% if deadlines.any? || purchases.empty? %>
+      <%= tag.section id: "deadline-purchase-list", aria: { labelledby: "deadline-purchases" },
+            data: { rc_purchase_filter_target: ("groupHeading" if deadlines.any?) } do %>
+        <div class="rc-section-heading">
+          <div>
+            <h2 id="deadline-purchases"><%= t("ui.upcoming") %></h2>
           </div>
         </div>
-      <% end %>
-      <p class="rc-empty-filter" data-rc-purchase-filter-target="empty" role="status" hidden>No purchases match your search.</p>
-    <% else %>
-      <div class="card rc-empty">
-        <% if has_purchases %>
-          <h3><%= t("ui.dashboard_empty") %></h3>
-          <p><%= t("ui.dashboard_empty_detail") %></p>
-          <%= link_to "Add another purchase", new_purchase_path, class: "rc-btn rc-btn-primary rc-empty-action", data: { turbo_frame: "purchase_editor" } %>
+        <% if deadlines.any? %>
+          <div class="purchase-grid rc-card-grid">
+            <%= render partial: "shared/purchase_card", collection: deadlines, as: :purchase %>
+          </div>
         <% else %>
-          <h3><%= t("ui.dashboard_first_purchase") %></h3>
-          <p><%= t("ui.dashboard_first_purchase_detail") %></p>
-          <p class="rc-empty-steps">Enter the purchase details, choose or create a store return policy, and track your deadline.</p>
-          <%= link_to "Add your first purchase", new_purchase_path, class: "rc-btn rc-btn-primary rc-empty-action", data: { turbo_frame: "purchase_editor" } %>
+          <div class="card rc-empty">
+            <% if has_purchases %>
+              <h3><%= t("ui.dashboard_empty") %></h3>
+              <p><%= t("ui.dashboard_empty_detail") %></p>
+              <%= link_to "Add another purchase", new_purchase_path, class: "rc-btn rc-btn-primary rc-empty-action", data: { turbo_frame: "purchase_editor" } %>
+            <% else %>
+              <h3><%= t("ui.dashboard_first_purchase") %></h3>
+              <p><%= t("ui.dashboard_first_purchase_detail") %></p>
+              <p class="rc-empty-steps">Enter the purchase details, choose or create a store return policy, and track your deadline.</p>
+              <%= link_to "Add your first purchase", new_purchase_path, class: "rc-btn rc-btn-primary rc-empty-action", data: { turbo_frame: "purchase_editor" } %>
+            <% end %>
+          </div>
         <% end %>
-      </div>
+      <% end %>
     <% end %>
-  </section>
+    <% if awaiting.any? %>
+      <section class="rc-refund-group" aria-labelledby="awaiting-refunds">
+        <h2 id="awaiting-refunds" class="rc-list-group-title">Awaiting refunds</h2>
+        <div class="purchase-grid rc-card-grid">
+          <%= render partial: "shared/purchase_card", collection: awaiting, as: :purchase %>
+        </div>
+      </section>
+    <% end %>
+    <% if purchases.any? %>
+      <p class="rc-empty-filter" data-rc-purchase-filter-target="empty" role="status" hidden>No purchases match your search.</p>
+    <% end %>
+  </div>
 
   <div class="rc-stat-grid" role="group" aria-label="Purchase overview">
     <div class="card rc-stat">
@@ -88,9 +91,9 @@
       <span class="rc-stat-detail"><%= t("ui.money_at_risk_detail") %></span>
     </div>
     <div class="card rc-stat rc-stat-quiet">
-      <span class="rc-stat-title"><%= t("ui.savings") %></span>
-      <div><strong><%= number_to_currency(@savings) %></strong></div>
-      <span class="rc-stat-detail"><%= t("ui.savings_detail") %></span>
+      <span class="rc-stat-title"><%= t("ui.refunded_purchase_value") %></span>
+      <div><strong><%= number_to_currency(@refunded_purchase_value) %></strong></div>
+      <span class="rc-stat-detail"><%= t("ui.refunded_purchase_value_detail") %></span>
     </div>
   </div>
 </main>
