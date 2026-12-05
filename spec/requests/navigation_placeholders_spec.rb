@@ -30,7 +30,12 @@ RSpec.describe "Navigation placeholders", type: :request do
     other_user = User.create!(email_address: "other@example.com", password: "Password1!")
     sign_in
     get settings_path, params: { user_id: other_user.id }
-    expect(response.parsed_body.at_css("main").text).to include(user.email_address)
+
+    account = response.parsed_body.at_css("#account")
+    expect(account.at_css(".rc-profile-line div > span").text).to eq("Email address")
+    expect(account.at_css("a[href='mailto:#{user.email_address}']").text).to eq(user.email_address)
+    expect(account.at_css(".rc-profile-avatar[aria-hidden='true']").text).to eq("S")
+    expect(account.text).not_to include("Current account", "ReturnClock user")
     expect(response.body).not_to include(other_user.email_address)
   end
 

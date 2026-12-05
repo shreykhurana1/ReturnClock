@@ -24,13 +24,12 @@
           <div>
             <h2 id="rc-account-heading"><%= t("ui.account_details") %></h2>
           </div>
-          <span class="rc-tag"><%= t("ui.current_account") %></span>
         </div>
         <div class="rc-profile-line">
           <span class="rc-profile-avatar" aria-hidden="true"><%= Current.user.email_address.first.upcase %></span>
           <div>
-            <strong><%= t("ui.account_name") %></strong>
-            <span><%= Current.user.email_address %></span>
+            <span><%= t("ui.email_address") %></span>
+            <strong><%= mail_to Current.user.email_address %></strong>
           </div>
         </div>
       </section>
