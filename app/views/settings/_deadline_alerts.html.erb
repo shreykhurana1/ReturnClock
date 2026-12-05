@@ -1,7 +1,6 @@
 <% notices = Array(flash[:deadline_alerts_notice]) %>
 <% error = flash[:deadline_alerts_error] || (t("ui.deadline_alerts_invalid") if @deadline_alerts_invalid) %>
 <% can_request_confirmation = user.email_reminders_opted_in? && !user.reminder_email_verified? && ReminderEmailConfirmation.sending_allowed?(user) %>
-<% automatic_delivery = Rails.configuration.x.reminder_emails_enabled && Rails.configuration.x.reminder_email_mode == "live" %>
 <section id="alerts" class="card rc-setting-panel rc-deadline-alerts" aria-labelledby="rc-alerts-heading">
   <div class="rc-setting-head">
     <div>
@@ -21,9 +20,8 @@
     </div>
   <% end %>
 
-  <%= form_with model: user, url: settings_path, method: :patch, class: "rc-deadline-form" do |form| %>
-    <fieldset class="rc-deadline-group">
-      <legend><%= t("ui.deadline_timing") %></legend>
+  <%= form_with model: user, url: settings_path, method: :patch, class: "rc-deadline-form", data: { controller: "rc-unsaved-form", action: "rc:discard->rc-unsaved-form#discard turbo:submit-start->rc-unsaved-form#start turbo:before-fetch-response->rc-unsaved-form#beforeResponse turbo:submit-end->rc-unsaved-form#finish turbo:before-visit@document->rc-unsaved-form#beforeVisit beforeunload@window->rc-unsaved-form#beforeUnload submit@document->rc-unsaved-form#beforeOtherSubmit:capture input->rc-unsaved-form#updateStatus change->rc-unsaved-form#updateStatus submit->rc-unsaved-form#preventDuplicate click@document->rc-unsaved-form#beforeLink:capture pointerdown@document->rc-unsaved-form#resumeProtection:capture keydown@document->rc-unsaved-form#resumeProtection:capture turbo:fetch-request-error@document->rc-unsaved-form#navigationFailed turbo:before-fetch-request@document->rc-unsaved-form#departureRequest turbo:before-fetch-response@document->rc-unsaved-form#departureResponse turbo:load@document->rc-unsaved-form#departureRendered turbo:frame-load@document->rc-unsaved-form#departureRendered", rc_unsaved_form_recovered_value: user.errors.any?, rc_unsaved_form_origin_scope_value: user.id } do |form| %>
+    <fieldset class="rc-deadline-group" aria-label="<%= t('ui.deadline_alerts') %>">
       <div class="rc-deadline-fields">
         <div class="rc-deadline-field">
           <% lead_time_invalid = user.errors[:reminder_days_before].any? %>
@@ -55,33 +53,16 @@
         <%= form.label :email_reminders_opted_in, t("ui.email_reminders_opt_in"), class: "form-check-label" %>
       </div>
       <p id="reminder-email-help" class="rc-deadline-help"><%= t("ui.email_reminders_help") %></p>
-      <dl class="rc-deadline-email-status">
-        <div>
-          <dt><%= t("ui.reminder_email_verification") %></dt>
-          <dd>
-            <% if user.reminder_email_verified? %>
-              <%= t("ui.reminder_email_verified") %>
-            <% elsif can_request_confirmation && user.reminder_confirmation_requested_at.present? %>
-              <%= t("ui.reminder_email_pending") %>
-            <% else %>
-              <%= t("ui.reminder_email_unverified") %>
-            <% end %>
-          </dd>
-        </div>
-        <div>
-          <dt><%= t("ui.automatic_reminder_delivery") %></dt>
-          <dd><%= t(automatic_delivery ? "ui.reminder_delivery_enabled" : "ui.reminder_delivery_paused") %></dd>
-        </div>
-      </dl>
     </fieldset>
 
+    <p class="rc-form-helper" data-rc-unsaved-form-target="dirtyStatus" aria-live="polite" hidden>Unsaved changes — save settings to apply.</p>
     <div class="rc-deadline-save">
-      <%= form.submit t("ui.save_settings"), class: "rc-btn rc-btn-primary rc-btn-small" %>
+      <%= form.submit t("ui.save_settings"), class: "rc-btn rc-btn-primary rc-btn-small", data: { turbo_submits_with: "Saving…" } %>
     </div>
   <% end %>
 
   <% if can_request_confirmation %>
     <% action = user.reminder_confirmation_requested_at.present? ? "ui.resend_reminder_confirmation" : "ui.send_reminder_confirmation" %>
-    <%= button_to t(action), request_reminder_email_confirmation_path, class: "rc-btn rc-btn-outline rc-btn-small", form_class: "rc-deadline-confirmation" %>
+    <%= button_to t(action), request_reminder_email_confirmation_path, class: "rc-btn rc-btn-outline rc-btn-small", form_class: "rc-deadline-confirmation", data: { turbo_submits_with: "Sending…" } %>
   <% end %>
 </section>

@@ -3,14 +3,15 @@
 import { Controller } from "@hotwired/stimulus"
 
 const DAY = 86400000
-const NO_DAYS_LEFT = ["keeping", "refunded"]
+const NO_DAYS_LEFT = ["keeping", "shipped_back", "refund_pending", "refunded"]
 
 export default class extends Controller {
   static targets = ["itemName", "price", "purchaseDate", "policy", "status", "store", "savedPrice", "returnBy", "daysLeft", "daysLeftLabel", "error"]
-  static values = { today: String, savedDate: String, savedPolicy: String, savedReturnBy: String }
+  static values = { today: String, timeZone: String, savedDate: String, savedPolicy: String, savedReturnBy: String }
 
   connect() {
     this.touched = new Set()
+    this.liveInvalid = new WeakMap()
     this.render()
   }
 
@@ -51,13 +52,17 @@ export default class extends Controller {
 
     const ids = (input.getAttribute("aria-describedby") || "").split(" ").filter(id => id && id !== error.id)
     if (invalid) {
+      if (!this.liveInvalid.has(input)) this.liveInvalid.set(input, input.getAttribute("aria-invalid"))
       input.setAttribute("aria-invalid", "true")
       input.setAttribute("aria-describedby", [...ids, error.id].join(" "))
     } else {
-      if (input.dataset.liveInvalid) input.removeAttribute("aria-invalid")
+      if (this.liveInvalid.has(input)) {
+        const previous = this.liveInvalid.get(input)
+        previous === null ? input.removeAttribute("aria-invalid") : input.setAttribute("aria-invalid", previous)
+        this.liveInvalid.delete(input)
+      }
       ids.length ? input.setAttribute("aria-describedby", ids.join(" ")) : input.removeAttribute("aria-describedby")
     }
-    input.dataset.liveInvalid = invalid ? "true" : ""
   }
 
   inputFor(field) {
@@ -74,6 +79,8 @@ export default class extends Controller {
     const amount = Number(value)
     if (!Number.isFinite(amount)) return { error: "Price is not a number" }
     if (amount < 0) return { error: "Price must be greater than or equal to 0" }
+    if (input.validity.rangeOverflow) return { error: "Price must be at most $99,999,999.99" }
+    if (input.validity.stepMismatch) return { error: "Price must have at most two decimal places" }
     return { amount }
   }
 
@@ -87,10 +94,35 @@ export default class extends Controller {
   renderDeadline() {
     const returnBy = this.returnByMs()
     this.returnByTarget.textContent = returnBy === null ? "Choose a purchase date and store policy" : this.longDate(returnBy)
-    this.daysLeftTarget.textContent = returnBy === null ? "—" : Math.round((returnBy - this.parseDate(this.todayValue)) / DAY)
+    const days = returnBy === null ? null : Math.round((returnBy - this.parseDate(this.currentDate())) / DAY)
+    this.daysLeftLabelTarget.textContent = "Deadline status"
+    this.daysLeftTarget.textContent = this.deadlineStatus(days)
 
     // Like the purchase card, decided purchases show no countdown.
     this.daysLeftLabelTarget.hidden = this.daysLeftTarget.hidden = NO_DAYS_LEFT.includes(this.statusTarget.value)
+  }
+
+  currentDate() {
+    if (!this.timeZoneValue) return this.todayValue
+    try {
+      const parts = new Intl.DateTimeFormat("en-US", { timeZone: this.timeZoneValue, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts()
+      const fields = Object.fromEntries(parts.map(part => [part.type, part.value]))
+      return `${fields.year}-${fields.month}-${fields.day}`
+    } catch (_) {
+      return this.todayValue
+    }
+  }
+
+  deadlineStatus(days) {
+    if (days === null || !Number.isFinite(days)) return "—"
+    if (days < 0) {
+      const overdue = Math.abs(days)
+      const duration = `${overdue} ${overdue === 1 ? "day" : "days"}`
+      return this.statusTarget.value === "returning" ? `Overdue by ${duration}` : `Expired ${duration} ago`
+    }
+    if (days === 0) return "Due today"
+    if (days === 1) return "Due tomorrow"
+    return `${days} days left`
   }
 
   // Mirrors Purchase: a saved deadline stands until the date or policy changes, then it is recalculated.
@@ -104,12 +136,15 @@ export default class extends Controller {
     }
 
     const window = this.hasPolicyTarget ? Number(this.policyTarget.selectedOptions[0]?.dataset.windowDays) : NaN
-    return policyId && Number.isFinite(window) ? this.parseDate(date) + window * DAY : null
+    const result = policyId && Number.isFinite(window) ? this.parseDate(date) + window * DAY : NaN
+    return Number.isFinite(new Date(result).getTime()) ? result : null
   }
 
   parseDate(value) {
     const [year, month, day] = value.split("-").map(Number)
-    return Date.UTC(year, month - 1, day)
+    const date = new Date(0)
+    date.setUTCFullYear(year, month - 1, day)
+    return date.getTime()
   }
 
   longDate(ms) {

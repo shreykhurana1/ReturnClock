@@ -1,8 +1,13 @@
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
+
 <main class="auth-page auth-form-container">
   <h1>Reset your password</h1>
   <%= tag.div(flash[:alert], class: "auth-error", role: "alert") if flash[:alert] %>
 
-  <%= form_with url: passwords_path do |form| %>
+  <%# Keep the one-time confirmation and its autofocus on a fresh document, as on the reset form. %>
+  <%= form_with url: passwords_path, data: { turbo: false } do |form| %>
     <div class="auth-field">
       <%= form.label :email_address, "Email" %>
       <%= form.email_field :email_address, required: true, autocomplete: "username", maxlength: 254 %>
@@ -10,5 +15,5 @@
     <%= form.submit "Email reset instructions", class: "auth-button auth-submit" %>
   <% end %>
 
-  <div class="auth-form-links"><p><%= link_to "Sign In", new_session_path %></p></div>
+  <div class="auth-form-links"><p><%= link_to "Sign In", new_session_path, data: { turbo_prefetch: false } %></p></div>
 </main>

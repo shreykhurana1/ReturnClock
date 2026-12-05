@@ -31,7 +31,7 @@ class ReminderEmailConfirmationTest < ApplicationSystemTestCase
 
     message = ActionMailer::Base.deliveries.sole
     assert_equal [ email ], message.to
-    assert_selector "#alerts", text: "Your registered email is awaiting verification."
+    assert_checked_field "Email me return deadline reminders"
     click_button "Request another confirmation email"
     assert_selector "#alerts [role='status']", text: "Please wait before requesting another confirmation email."
     assert_alert_feedback_visible
@@ -47,11 +47,9 @@ class ReminderEmailConfirmationTest < ApplicationSystemTestCase
     content_width, viewport_width = page.evaluate_script("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
     assert_operator viewport_width, :<=, 390
     assert_operator content_width, :<=, viewport_width
-    assert_no_text "Your registered email is verified for reminders."
     click_button "Confirm email"
     assert_selector "#alerts [role='status']", text: "Your email is confirmed for ReturnClock reminders."
     assert_alert_feedback_visible
-    assert_text "Your registered email is verified for reminders."
     assert_checked_field "Email me return deadline reminders"
   ensure
     controller.allow_forgery_protection = original_protection

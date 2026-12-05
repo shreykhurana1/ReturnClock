@@ -16,13 +16,13 @@
       <%= link_to t("ui.account_details"), "#account", class: ("active" unless alerts_selected), aria: { current: ("location" unless alerts_selected) } %>
       <%= link_to t("ui.deadline_alerts"), "#alerts", class: ("active" if alerts_selected), aria: { current: ("location" if alerts_selected) } %>
       <a href="#security"><%= t("ui.account_security") %></a>
+      <a href="#tour">Dashboard tour</a>
     </nav>
     <div class="rc-settings-sections">
       <section id="account" class="card rc-setting-panel" aria-labelledby="rc-account-heading">
         <div class="rc-setting-head">
           <div>
             <h2 id="rc-account-heading"><%= t("ui.account_details") %></h2>
-            <p><%= t("ui.account_details_intro") %></p>
           </div>
           <span class="rc-tag"><%= t("ui.current_account") %></span>
         </div>
@@ -33,23 +33,43 @@
             <span><%= Current.user.email_address %></span>
           </div>
         </div>
-        <div class="rc-setting-field">
-          <label for="rc-email"><%= t("ui.email_address") %></label>
-          <input id="rc-email" class="form-control rc-input" type="email" value="<%= Current.user.email_address %>" readonly>
-          <small><%= t("ui.email_readonly") %></small>
-        </div>
       </section>
 
       <%= render "settings/deadline_alerts", user: Current.user %>
 
-      <section id="security" class="card rc-setting-panel" aria-labelledby="rc-security-heading">
+      <% password_user = @user || Current.user %>
+      <% password_errors = password_user.errors.any? { |error| %i[base current_password password password_confirmation].include?(error.attribute) } %>
+      <section id="security" class="card rc-setting-panel" aria-labelledby="rc-security-heading"
+               data-controller="rc-password-dialog" data-rc-password-dialog-open-value="<%= password_errors %>">
         <div class="rc-setting-head">
           <div>
             <h2 id="rc-security-heading"><%= t("ui.account_security") %></h2>
             <p><%= t("ui.security_intro") %></p>
           </div>
         </div>
-        <%= render "settings/password_form", user: @user || Current.user %>
+        <button type="button" class="rc-btn rc-btn-outline" data-rc-password-dialog-target="trigger" data-action="rc-password-dialog#open">Change password</button>
+        <dialog class="rc-dialog rc-dialog-small" data-rc-password-dialog-target="dialog" aria-labelledby="password-dialog-title"
+                data-action="click->rc-password-dialog#backdrop cancel->rc-password-dialog#cancel">
+          <div class="rc-dialog-shell">
+            <div class="rc-dialog-head">
+              <h2 id="password-dialog-title">Change password</h2>
+              <button type="button" class="rc-dialog-close" aria-label="Close" data-action="rc-password-dialog#close">×</button>
+            </div>
+            <div class="rc-dialog-body">
+              <%= render "settings/password_form", user: password_user %>
+            </div>
+          </div>
+        </dialog>
+      </section>
+
+      <section id="tour" class="card rc-setting-panel" aria-labelledby="rc-tour-settings-heading">
+        <div class="rc-setting-head">
+          <div>
+            <h2 id="rc-tour-settings-heading">Dashboard tour</h2>
+            <p>Replay the guided walkthrough of Dashboard, purchases and history. With saved purchases it also points out return deadlines and status controls.</p>
+          </div>
+        </div>
+        <%= link_to "Replay dashboard tour", dashboard_path(tour: 1), class: "rc-btn rc-btn-outline" %>
       </section>
 
     </div>

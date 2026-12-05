@@ -16,7 +16,7 @@ RSpec.describe "Purchase form live feedback", type: :request do
   it "describes the new purchase form to the feedback controller" do
     get new_purchase_path
 
-    expect(form["data-controller"]).to eq("rc-purchase-feedback")
+    expect(form["data-controller"].split).to include("rc-purchase-feedback", "rc-unsaved-form")
     expect(form["data-rc-purchase-feedback-today-value"]).to eq("2026-11-08")
     expect(form.attributes.keys).not_to include("data-rc-purchase-feedback-saved-return-by-value")
   end
@@ -36,6 +36,10 @@ RSpec.describe "Purchase form live feedback", type: :request do
     expect(price["placeholder"]).to eq("0.00")
     expect(price["required"]).to be_nil
     expect(price["min"]).to eq("0")
+    expect(price["max"]).to eq("99999999.99")
+    expect(price["step"]).to eq("0.01")
+    expect(form.at_css("#rc-price-hint").text).to include("Leave blank to save as $0.00.")
+    expect(price["aria-describedby"].split).to include("rc-price-hint")
   end
 
   it "renders a summary of what will be saved without saving anything" do
