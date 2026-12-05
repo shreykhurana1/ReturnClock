@@ -1,5 +1,6 @@
 <main class="auth-page auth-form-container">
   <h1><%= t("ui.create_account") %></h1>
+  <p class="auth-hint">Keep track of return deadlines and refunds.</p>
 
   <%= form_with model: @user, url: sign_up_path,
         data: { controller: "signup-validation", action: "submit->signup-validation#submit",
@@ -8,7 +9,7 @@
           signup_validation_strength_message_value: t("ui.password_strength"),
           signup_validation_mismatch_message_value: t("ui.password_mismatch") } do |form| %>
     <% if @user.errors.any? %>
-      <div class="auth-error" role="alert">
+      <div class="auth-error" role="alert" tabindex="-1" data-controller="rc-error-focus">
         <p><%= t("ui.correct_fields") %></p>
         <% @user.errors.full_messages_for(:base).each do |message| %>
           <p><%= message %></p>
