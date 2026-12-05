@@ -1,4 +1,5 @@
-<main class="rc-page rc-store-policies">
+<% policies = @store_policies.to_a %>
+<main class="rc-page rc-store-policies" data-controller="rc-purchase-filter" data-rc-purchase-filter-scope-value="<%= Current.user.id %>" data-action="turbo:submit-start@document->rc-purchase-filter#remember turbo:submit-end@document->rc-purchase-filter#finish turbo:fetch-request-error@document->rc-purchase-filter#finish">
   <div class="rc-page-heading">
     <div>
       <span class="rc-kicker">YOUR RETURN RULES</span>
@@ -11,15 +12,19 @@
   <%= tag.div(flash[:notice], class: "rc-alert", role: "status") if flash[:notice] %>
   <%= tag.div(flash[:alert], class: "rc-alert", role: "alert") if flash[:alert] %>
 
-  <div class="rc-policy-toolbar">
-    <span class="rc-small-count"><%= pluralize(@store_policies.size, "saved policy") %></span>
-  </div>
+  <%= render "shared/purchase_tour", auto_start: false if params[:tour] == "store_policies" %>
 
-  <% if @store_policies.any? %>
+  <% if policies.any? %>
+    <%= render "shared/list_search", label: "Search store policies", placeholder: "Store name" do %>
+      <span class="rc-small-count" data-rc-purchase-filter-target="count" aria-live="polite"><%= pluralize(policies.size, "saved policy") %></span>
+    <% end %>
+  <% end %>
+
+  <% if policies.any? %>
     <section aria-label="Saved store return policies">
       <div class="rc-policy-list">
-        <% @store_policies.each do |store_policy| %>
-          <article class="purchase-card card rc-policy-card">
+        <% policies.each do |store_policy| %>
+          <article class="purchase-card card rc-policy-card" data-rc-purchase-filter-target="card" data-search-text="<%= store_policy.store_name %>">
             <div class="rc-policy-card-header">
               <h2><%= store_policy.store_name %></h2>
             </div>
@@ -28,26 +33,57 @@
               <strong><%= pluralize(store_policy.window_days, "day") %></strong>
             </p>
             <div class="rc-policy-actions">
-              <%= link_to "Edit", edit_store_policy_path(store_policy), class: "rc-btn rc-btn-outline", data: { turbo_frame: "purchase_editor" } %>
+              <%= link_to "Edit", edit_store_policy_path(store_policy), class: "rc-btn rc-btn-outline", data: { turbo_frame: "purchase_editor" }, aria: { label: "Edit #{store_policy.label}" } %>
               <% if store_policy.purchases.exists? %>
-                <span class="rc-policy-delete-hint" tabindex="0" aria-label="Delete unavailable" aria-describedby="<%= dom_id(store_policy, :delete_lock) %>" data-controller="rc-tooltip" data-action="mouseenter->rc-tooltip#show mouseleave->rc-tooltip#hide focusin->rc-tooltip#show focusout->rc-tooltip#hide keydown.esc->rc-tooltip#hide">
-                  <%= button_tag "Delete", type: "button", class: "rc-btn rc-btn-outline rc-btn-danger", disabled: true %>
-                  <span class="rc-policy-delete-tooltip" id="<%= dom_id(store_policy, :delete_lock) %>" role="tooltip" data-rc-tooltip-target="tooltip" hidden>In use by purchases; cannot be deleted.</span>
+                <span class="rc-policy-delete-hint">
+                  <%= button_tag "Delete", type: "button", class: "rc-btn rc-btn-outline rc-btn-danger", disabled: true,
+                        aria: { label: "Delete #{store_policy.label}", describedby: dom_id(store_policy, :delete_lock) } %>
                 </span>
+                <p class="rc-form-helper rc-policy-delete-reason rc-policy-delete-tooltip" id="<%= dom_id(store_policy, :delete_lock) %>">In use by purchases; cannot be deleted.</p>
               <% else %>
-                <%= button_to "Delete", store_policy_path(store_policy), method: :delete,
-                      class: "rc-btn rc-btn-outline rc-btn-danger", form: { data: { turbo_confirm: "Delete this store policy?" } } %>
+                <div class="rc-policy-delete-control" data-controller="rc-policy-delete">
+                  <%= link_to "Delete", edit_store_policy_path(store_policy, confirm_delete: 1),
+                        class: "rc-btn rc-btn-outline rc-btn-danger", aria: { label: "Delete #{store_policy.label}" },
+                        data: { action: "rc-policy-delete#open", rc_policy_delete_target: "trigger", turbo: false, turbo_prefetch: false } %>
+                  <dialog class="rc-dialog rc-purchase-modal" data-rc-policy-delete-target="dialog"
+                          aria-labelledby="<%= dom_id(store_policy, :delete_title) %>"
+                          data-action="click->rc-policy-delete#backdrop cancel->rc-policy-delete#cancel">
+                    <div class="rc-dialog-head">
+                      <h2>Delete Store Policy</h2>
+                      <button type="button" class="rc-dialog-close" aria-label="Close" data-action="rc-policy-delete#close">×</button>
+                    </div>
+                    <div class="rc-page rc-purchase-editor">
+                      <nav class="rc-breadcrumb" aria-label="<%= t('ui.breadcrumbs') %>">
+                        <span>Store Policies</span>
+                        <span>/</span><span>Delete Store Policy</span>
+                      </nav>
+                      <section class="card rc-form-panel rc-delete-panel" aria-labelledby="<%= dom_id(store_policy, :delete_title) %>">
+                        <span class="rc-kicker">CONFIRM ACTION</span>
+                        <h1 id="<%= dom_id(store_policy, :delete_title) %>">Delete Store Policy</h1>
+                        <p class="rc-delete-warning" role="alert">Delete <strong><%= store_policy.label %></strong>? This cannot be undone.</p>
+                        <p>This store return policy will be removed from your account. Purchases already using this policy prevent deletion.</p>
+                        <div class="rc-delete-actions">
+                          <%= button_to "Delete Store Policy", store_policy_path(store_policy), method: :delete,
+                                class: "rc-btn rc-btn-danger", data: { turbo_submits_with: "Deleting…" } %>
+                          <button type="button" class="rc-btn rc-btn-outline" data-action="rc-policy-delete#close">Cancel</button>
+                        </div>
+                      </section>
+                    </div>
+                  </dialog>
+                </div>
               <% end %>
             </div>
           </article>
         <% end %>
       </div>
     </section>
+    <p class="rc-empty-filter" data-rc-purchase-filter-target="empty" role="status" hidden>No store policies match your search.</p>
   <% else %>
     <div class="card rc-empty">
       <span class="rc-empty-icon" aria-hidden="true">◷</span>
       <h2>No store policies yet.</h2>
       <p>Create your first store policy to start tracking return deadlines.</p>
+      <%= link_to "Create your first store policy", new_store_policy_path, class: "rc-btn rc-btn-primary rc-empty-action", data: { turbo_frame: "purchase_editor" } %>
     </div>
   <% end %>
 </main>

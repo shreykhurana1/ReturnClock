@@ -1,7 +1,11 @@
 <% content_for :purchase_editor_page, "true" %>
+<%# Editor snapshots may contain a one-use purchase draft. Never restore them from Turbo cache. %>
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
 <%= turbo_frame_tag "purchase_editor", target: (turbo_frame_request? ? nil : "_top") do %>
 <%# 1. Backend handoff: the edit action must load @purchase through Current.user.purchases.find(params[:id]). %>
-<main class="rc-page rc-purchase-editor">
+<main class="rc-page rc-purchase-editor" data-turbo-prefetch="false">
   <nav class="rc-breadcrumb" aria-label="<%= t('ui.breadcrumbs') %>"><%= link_to t("ui.dashboard"), dashboard_path %><span>/</span><span><%= t("ui.edit_heading") %></span></nav>
   <div class="rc-page-heading"><div><span class="rc-kicker"><%= t("ui.edit_kicker") %></span><h1><%= t("ui.edit_purchase") %></h1><p><%= t("ui.edit_purchase_intro") %></p></div></div>
   <% if @purchase %>

@@ -58,7 +58,7 @@ end
 
 Then("the {string} policy should explain why deletion is disabled") do |name|
   within(find(".purchase-card", text: name, exact_text: false)) do
-    expect(find(".rc-policy-delete-hint [role='tooltip']", visible: :all).text(:all)).to eq("In use by purchases; cannot be deleted.")
+    expect(find(".rc-policy-delete-reason").text).to eq("In use by purchases; cannot be deleted.")
     expect(page).to have_button("Delete", disabled: true)
   end
 end

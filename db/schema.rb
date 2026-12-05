@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_01_180100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_045931) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -243,6 +243,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_180100) do
     t.boolean "email_reminders_opted_in", default: false, null: false
     t.string "reminder_email_verified_address"
     t.datetime "reminder_confirmation_requested_at"
+    t.boolean "tour_seen", default: true, null: false
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
   end
 

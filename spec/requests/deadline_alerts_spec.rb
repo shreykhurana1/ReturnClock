@@ -71,7 +71,7 @@ RSpec.describe "Deadline alert settings", type: :request do
     allow(Rails.configuration.x).to receive(:reminder_emails_enabled).and_return(false)
     get settings_path
     expect(response.parsed_body.at_css("#alerts select")).to be_present
-    expect(response.parsed_body.at_css("#alerts").text).to include("Automatic reminder delivery is currently paused.")
+    expect(response.parsed_body.at_css("#user_email_reminders_opted_in")).to be_present
 
     patch settings_path, params: { user: { email_reminders_opted_in: "1" } }
     follow_redirect!

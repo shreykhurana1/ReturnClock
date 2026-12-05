@@ -11,13 +11,19 @@ class PasswordRecoveryTest < ApplicationSystemTestCase
     page.current_window.resize_to(390, 844)
     visit new_session_path
     click_link "Forgot password?"
-    assert_selector "form[action='#{passwords_path}'] input[type='email']"
+    assert_selector "form[action='#{passwords_path}'][data-turbo='false'] input[type='email']"
     fill_in "Email", with: user.email_address
+    page.execute_script("window.rcPasswordRequestPage = true")
     perform_enqueued_jobs do
       click_button "Email reset instructions"
+      assert_current_path new_session_path
       assert_selector "#password-reset-request-status[role='status']:focus h2", text: "Check your email"
       assert_selector "#password-reset-request-status p", text: "Check your inbox and spam folder."
     end
+    assert_nil page.evaluate_script("window.rcPasswordRequestPage")
+    assert_selector "meta[name='turbo-cache-control'][content='no-cache']", visible: :all
+    find("#password-reset-request-status:focus").send_keys(:tab)
+    assert_selector "input[name='email_address']:focus"
     assert_fits_mobile_viewport
 
     message = ActionMailer::Base.deliveries.last

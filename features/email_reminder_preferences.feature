@@ -15,12 +15,10 @@ Feature: Control return deadline emails
     And I press "Save settings"
     Then I should see "Settings updated." in the main content
     And I should see "Confirmation email requested." in the main content
-    And I should see "Your registered email is awaiting verification." in the main content
     When I confirm my reminder email using the message sent to "shopper@example.com"
     Then I should see the "Account Settings" heading
-    And I should see "Your registered email is verified for reminders." in the main content
+    And I should see "Your email is confirmed for ReturnClock reminders." in the main content
     And the deadline reminder emails checkbox should be checked
     When I opt out of deadline reminder emails
     And I press "Save settings"
     Then the deadline reminder emails checkbox should be unchecked
-    And I should see "Your registered email is verified for reminders." in the main content

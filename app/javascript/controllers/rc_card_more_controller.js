@@ -9,11 +9,11 @@ export default class extends Controller {
   }
 
   sync() {
-    this.confirmTarget.disabled = this.selectionTarget.value === this.savedStatusValue
+    if (this.hasSelectionTarget && this.hasConfirmTarget) this.confirmTarget.disabled = this.selectionTarget.value === this.savedStatusValue
   }
 
   submit(event) {
-    if (this.selectionTarget.value === this.savedStatusValue) event.preventDefault()
+    if (this.hasSelectionTarget && this.selectionTarget.value === this.savedStatusValue) event.preventDefault()
   }
 
   dismiss(event) {
@@ -25,7 +25,13 @@ export default class extends Controller {
 
     event.preventDefault()
     this.close()
-    this.triggerTarget.focus()
+    event.stopPropagation?.()
+    const trigger = this.hasTriggerTarget ? this.triggerTarget : this.element.querySelector("summary")
+    trigger?.focus()
+  }
+
+  closeOnEscape(event) {
+    this.escape(event)
   }
 
   close() {
@@ -34,7 +40,7 @@ export default class extends Controller {
   }
 
   resetOnClose() {
-    if (this.element.open) return
+    if (this.element.open || !this.hasSelectionTarget) return
 
     this.selectionTarget.value = this.savedStatusValue
     this.sync()

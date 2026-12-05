@@ -1,0 +1,14 @@
+<section class="rc-purchase-tour" data-controller="rc-purchase-tour" data-auto-start="<%= auto_start %>" data-tour-history-path="<%= history_path %>" data-tour-store-policies-path="<%= store_policies_path %>" data-tour-dashboard-path="<%= dashboard_path %>" data-action="turbo:before-cache@document->rc-purchase-tour#beforeCache keydown.esc@document->rc-purchase-tour#escape">
+  <p class="rc-form-helper" role="status" data-rc-purchase-tour-target="status"></p>
+  <aside class="card rc-tour-panel" role="dialog" aria-modal="true" aria-labelledby="rc-tour-title" aria-describedby="rc-tour-description rc-tour-instructions" data-rc-purchase-tour-target="panel" hidden>
+    <p class="rc-form-helper" aria-live="polite" data-rc-purchase-tour-target="progress"></p>
+    <h2 id="rc-tour-title" tabindex="-1" data-rc-purchase-tour-target="title"></h2>
+    <p id="rc-tour-description" data-rc-purchase-tour-target="description"></p>
+    <p id="rc-tour-instructions" class="rc-form-helper">Exit the tour before changing purchases or navigating.</p>
+    <div class="rc-tour-actions">
+      <button type="button" class="rc-btn rc-btn-outline" data-action="rc-purchase-tour#stop">Exit tour</button>
+      <button type="button" class="rc-btn rc-btn-outline" data-rc-purchase-tour-target="previous" data-action="rc-purchase-tour#previous">Back</button>
+      <button type="button" class="rc-btn rc-btn-primary" data-rc-purchase-tour-target="next" data-action="rc-purchase-tour#next">Next</button>
+    </div>
+  </aside>
+</section>

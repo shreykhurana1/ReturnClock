@@ -56,8 +56,13 @@ RSpec.describe "Store policy management", type: :request do
       expect(html.at_css("main a[href='#{new_store_policy_path}']")["data-turbo-frame"]).to eq("purchase_editor")
       expect(html.css("main a[href='#{new_purchase_path}']")).to be_empty
       expect(html.at_css("a[href='#{edit_store_policy_path(policy)}']").text).to eq("Edit")
-      expect(html.at_css("form[action='#{store_policy_path(policy)}'] button").text).to eq("Delete")
-      expect(html.at_css("form[action='#{store_policy_path(policy)}'] button")["class"]).to include("rc-btn-outline")
+      delete_link = html.at_css("a[href='#{edit_store_policy_path(policy, confirm_delete: 1)}']")
+      expect(delete_link.text).to eq("Delete")
+      expect(delete_link["class"]).to include("rc-btn-outline")
+      expect(delete_link["data-turbo-prefetch"]).to eq("false")
+      delete_form = html.at_css("main dialog form[action='#{store_policy_path(policy)}']")
+      expect(delete_form).to be_present
+      expect(delete_form.ancestors("dialog")).to be_present
       expect(html.at_css("a[href='#{edit_store_policy_path(policy)}']")["data-turbo-frame"]).to eq("purchase_editor")
       expect(html.css("dialog.rc-purchase-modal turbo-frame#purchase_editor").size).to eq(1)
       expect(html.at_css("header a[href='#{store_policies_path}']").text).to eq("Store Policies")
@@ -214,6 +219,47 @@ RSpec.describe "Store policy management", type: :request do
       expect(editing.reload).to have_attributes(store_name: "Book Shop", window_days: 14)
     end
 
+    it "opens a read-only confirmation for the exact unused policy and allows cancellation" do
+      policy
+      same_store = user.store_policies.create!(store_name: "Campus Store", window_days: 60)
+      expect do
+        get edit_store_policy_path(policy, confirm_delete: 1)
+      end.not_to change(StorePolicy, :count)
+      expect(response).to have_http_status(:ok)
+      html = response.parsed_body
+      expect(html.at_css("h1").text).to eq("Delete Store Policy")
+      expect(html.at_css(".rc-delete-warning strong").text).to eq(policy.label)
+      form = html.at_css(".rc-delete-actions form")
+      expect(form["action"]).to eq(store_policy_path(policy))
+      expect(form.at_css("input[name='_method']")["value"]).to eq("delete")
+      expect(form.at_css("button").text).to eq("Delete Store Policy")
+      expect(html.css(".rc-delete-actions form[action='#{store_policy_path(same_store)}']")).to be_empty
+      expect(html.at_css(".rc-delete-actions a[href='#{store_policies_path}']").text).to eq("Cancel")
+      expect { get store_policies_path }.not_to change(StorePolicy, :count)
+      delete_form = response.parsed_body.at_css("main dialog form[action='#{store_policy_path(policy)}']")
+      expect(delete_form).to be_present
+      expect(delete_form.ancestors("dialog")).to be_present
+    end
+
+    it "does not show a deletion form for a policy that has dependent purchases" do
+      purchase
+      get edit_store_policy_path(policy, confirm_delete: 1)
+      expect(response).to have_http_status(:ok)
+      html = response.parsed_body
+      expect(html.at_css(".rc-delete-warning").text).to include("In use by purchases; cannot be deleted.")
+      expect(html.css("main form[action='#{store_policy_path(policy)}']")).to be_empty
+      expect(purchase.reload.store_policy).to eq(policy)
+    end
+
+    it "does not reveal another account's policy through its confirmation URL" do
+      other_policy
+      expect do
+        get edit_store_policy_path(other_policy, confirm_delete: 1)
+      end.not_to change(StorePolicy, :count)
+      expect(response).to have_http_status(:not_found)
+      expect(response.body).not_to include(other_policy.store_name)
+    end
+
     it "deletes an unused policy while preserving other users' policies" do
       policy
       other_policy
@@ -231,12 +277,10 @@ RSpec.describe "Store policy management", type: :request do
       expect(response.parsed_body.at_css("[role='alert']").text).to include("dependent purchases")
       hint = response.parsed_body.at_css(".rc-policy-delete-hint")
       expect(hint["title"]).to be_nil
-      expect(hint["tabindex"]).to eq("0")
-      tooltip = hint.at_css("[role='tooltip']")
-      expect(tooltip.text).to eq("In use by purchases; cannot be deleted.")
-      expect(tooltip.key?("hidden")).to be(true)
-      expect(hint["aria-describedby"]).to eq(tooltip["id"])
-      expect(hint["data-action"]).to include("mouseenter->rc-tooltip#show", "focusin->rc-tooltip#show", "keydown.esc->rc-tooltip#hide")
+      reason = response.parsed_body.at_css(".rc-policy-delete-reason")
+      expect(reason.text).to eq("In use by purchases; cannot be deleted.")
+      expect(reason.key?("hidden")).to be(false)
+      expect(hint.at_css("button")["aria-describedby"]).to eq(reason["id"])
       expect(response.parsed_body.at_css(".rc-policy-actions button[disabled]").text).to eq("Delete")
       expect(response.parsed_body.css("main form[action='#{store_policy_path(policy)}']")).to be_empty
     end

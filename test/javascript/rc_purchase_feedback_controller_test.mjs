@@ -110,12 +110,12 @@ test("calculates the return-by date and days left from the purchase date and the
   const controller = build({ values: { date: "2026-11-01", policy: "7" } })
   assert.equal(controller.storeTarget.textContent, "Campus Store — 30 days")
   assert.match(controller.returnByTarget.textContent, /December 1, 2026/)
-  assert.equal(controller.daysLeftTarget.textContent, 23)
+  assert.equal(controller.daysLeftTarget.textContent, "23 days left")
 })
 
-test("shows a negative count once the calculated deadline has passed", () => {
+test("shows explicit expiration text once the calculated deadline has passed", () => {
   const controller = build({ values: { date: "2026-09-01", policy: "7" } })
-  assert.equal(controller.daysLeftTarget.textContent, -38)
+  assert.equal(controller.daysLeftTarget.textContent, "Expired 38 days ago")
 })
 
 test("keeps a saved deadline until the date or policy changes", () => {
@@ -129,9 +129,11 @@ test("keeps a saved deadline until the date or policy changes", () => {
 })
 
 test("hides days left for purchases that are already decided", () => {
-  const controller = build({ values: { date: "2026-11-01", policy: "7" }, status: "keeping" })
-  assert.equal(controller.daysLeftTarget.hidden, true)
-  assert.equal(controller.daysLeftLabelTarget.hidden, true)
+  for (const status of ["keeping", "shipped_back", "refund_pending", "refunded"]) {
+    const controller = build({ values: { date: "2026-11-01", policy: "7" }, status })
+    assert.equal(controller.daysLeftTarget.hidden, true)
+    assert.equal(controller.daysLeftLabelTarget.hidden, true)
+  }
 })
 
 test("works when there are no store policies to choose from", () => {
@@ -139,4 +141,52 @@ test("works when there are no store policies to choose from", () => {
   assert.equal(controller.returnByTarget.textContent, "Choose a purchase date and store policy")
   controller.refresh({ target: { name: "purchase[purchase_date]" } })
   assert.equal(message(controller, "store_policy_id"), "")
+})
+
+
+test("rejects prices the number field cannot submit instead of showing a rounded total", () => {
+  const controller = build({ values: { price: "1.234" } })
+  controller.priceTarget.validity.stepMismatch = true
+  controller.refresh({ type: "input", target: { name: "purchase[price]" } })
+  assert.equal(message(controller, "price"), "Price must have at most two decimal places")
+  assert.equal(controller.savedPriceTarget.textContent, "Fix the price to save")
+
+  controller.priceTarget.validity.stepMismatch = false
+  controller.priceTarget.validity.rangeOverflow = true
+  controller.priceTarget.value = "100000000"
+  controller.refresh({ type: "input", target: { name: "purchase[price]" } })
+  assert.equal(message(controller, "price"), "Price must be at most $99,999,999.99")
+
+  controller.priceTarget.validity.rangeOverflow = false
+  controller.priceTarget.value = "99999999.99"
+  controller.refresh({ type: "input", target: { name: "purchase[price]" } })
+  assert.equal(message(controller, "price"), "")
+  assert.equal(controller.savedPriceTarget.textContent, "$99,999,999.99")
+})
+
+test("correcting a live error preserves the pre-existing server invalid flag and description", () => {
+  const controller = build()
+  controller.itemNameTarget.setAttribute("aria-invalid", "true")
+  controller.itemNameTarget.setAttribute("aria-describedby", "server-error")
+  controller.refresh({ type: "input", target: { name: "purchase[item_name]" } })
+  assert.equal(controller.itemNameTarget.getAttribute("aria-describedby"), "server-error item_name-live")
+  controller.itemNameTarget.value = "Coat"
+  controller.refresh({ type: "input", target: { name: "purchase[item_name]" } })
+  assert.equal(controller.itemNameTarget.getAttribute("aria-invalid"), "true")
+  assert.equal(controller.itemNameTarget.getAttribute("aria-describedby"), "server-error")
+})
+
+test("parses four-digit years below 100 without shifting them to the 1900s", () => {
+  const controller = build()
+  assert.equal(new Date(controller.parseDate("0099-12-31")).toISOString(), "0099-12-31T00:00:00.000Z")
+})
+
+
+test("deadline status distinguishes today, tomorrow, and overdue returns", () => {
+  const controller = build({ status: "returning" })
+  assert.equal(controller.deadlineStatus(0), "Due today")
+  assert.equal(controller.deadlineStatus(1), "Due tomorrow")
+  assert.equal(controller.deadlineStatus(-1), "Overdue by 1 day")
+  assert.equal(controller.deadlineStatus(-4), "Overdue by 4 days")
+  assert.equal(controller.deadlineStatus(7), "7 days left")
 })

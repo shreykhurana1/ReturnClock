@@ -1,0 +1,23 @@
+<% in_use = store_policy.purchases.exists? %>
+<nav class="rc-breadcrumb" aria-label="<%= t('ui.breadcrumbs') %>">
+  <%= link_to "Store Policies", store_policies_path, data: { turbo_frame: "_top" } %>
+  <span>/</span><span>Delete Store Policy</span>
+</nav>
+<section class="card rc-form-panel rc-delete-panel" aria-labelledby="delete-policy-title">
+  <span class="rc-kicker">CONFIRM ACTION</span>
+  <h1 id="delete-policy-title">Delete Store Policy</h1>
+  <% if in_use %>
+    <p class="rc-delete-warning" role="alert">In use by purchases; cannot be deleted.</p>
+    <p><%= store_policy.label %></p>
+  <% else %>
+    <p class="rc-delete-warning" role="alert">Delete <strong><%= store_policy.label %></strong>? This cannot be undone.</p>
+    <p>This store return policy will be removed from your account.</p>
+  <% end %>
+  <div class="rc-delete-actions">
+    <%= link_to "Cancel", store_policies_path, class: "rc-btn rc-btn-outline", data: { turbo_frame: "_top" } %>
+    <% unless in_use %>
+      <%= button_to "Delete Store Policy", store_policy_path(store_policy), method: :delete,
+            class: "rc-btn rc-btn-danger", data: { turbo_submits_with: "Deleting…" }, form: { data: { turbo_frame: "_top" } } %>
+    <% end %>
+  </div>
+</section>

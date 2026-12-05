@@ -44,10 +44,10 @@ RSpec.describe "Account password changes", type: :request do
   context "when signed in" do
     before { sign_in }
 
-    it "shows a read-only email and labeled password fields using the existing styling" do
+    it "shows the account profile and labeled password fields using the existing styling" do
       get settings_path
       html = response.parsed_body
-      expect(html.at_css("input[type='email'][readonly]")["value"]).to eq(user.email_address)
+      expect(html.at_css(".rc-profile-line").text).to include(user.email_address)
       form = html.at_css("main form[action='#{settings_password_path}']")
       expect(form["class"]).to include("rc-purchase-form")
       expect(form.at_css("input[name='_method']")["value"]).to eq("patch")

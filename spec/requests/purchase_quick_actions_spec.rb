@@ -62,6 +62,8 @@ RSpec.describe "Card quick actions and dashboard totals", type: :request do
     get dashboard_path
     stats = response.parsed_body.css(".rc-stat").map(&:text).join(" ")
     expect(stats).to include("Money at risk", "$50.00", "Amount saved")
+    savings = response.parsed_body.css(".rc-stat").find { |stat| stat.at_css(".rc-stat-title").text == "Amount saved" }
+    expect(savings.at_css("strong").text).to eq("$0.00")
     expect(stats).not_to include("Tracked purchase value")
   end
 

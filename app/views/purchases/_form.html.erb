@@ -1,5 +1,5 @@
 <%# 1. Prepare variables using only the existing Purchase and StorePolicy fields. %>
-<% policies = Current.user.store_policies.order(:store_name, :window_days, :id) %>
+<% policies = Current.user.store_policies.order(:store_name, :window_days, :id).to_a %>
 <% preview = local_assigns.fetch(:preview, false) %>
 <% id_prefix = preview ? "rc-preview" : "rc" %>
 <% item_error_id = "#{id_prefix}-item-name-errors" %>
@@ -11,9 +11,12 @@
 
 <%# The live summary only reports what Save would store; nothing is saved until the form is submitted. %>
 <% form_data = preview ? { action: "submit->rc-purchase-preview#pending", turbo: false } : {
-  controller: "rc-purchase-feedback",
-  action: "input->rc-purchase-feedback#refresh change->rc-purchase-feedback#refresh focusout->rc-purchase-feedback#refresh",
+  controller: "rc-purchase-feedback rc-unsaved-form",
+  rc_unsaved_form_recovered_value: purchase.errors.any? || params[:draft].present?,
+  rc_unsaved_form_origin_scope_value: Current.user.id,
+  action: "input->rc-purchase-feedback#refresh change->rc-purchase-feedback#refresh focusout->rc-purchase-feedback#refresh rc:discard->rc-unsaved-form#discard turbo:submit-start->rc-unsaved-form#start turbo:before-fetch-response->rc-unsaved-form#beforeResponse turbo:submit-end->rc-unsaved-form#finish turbo:before-visit@document->rc-unsaved-form#beforeVisit beforeunload@window->rc-unsaved-form#beforeUnload input->rc-unsaved-form#updateStatus change->rc-unsaved-form#updateStatus submit->rc-unsaved-form#preventDuplicate click@document->rc-unsaved-form#beforeLink:capture pointerdown@document->rc-unsaved-form#resumeProtection:capture keydown@document->rc-unsaved-form#resumeProtection:capture turbo:fetch-request-error@document->rc-unsaved-form#navigationFailed turbo:before-fetch-request@document->rc-unsaved-form#departureRequest turbo:before-fetch-response@document->rc-unsaved-form#departureResponse turbo:load@document->rc-unsaved-form#departureRendered turbo:frame-load@document->rc-unsaved-form#departureRendered",
   rc_purchase_feedback_today_value: Date.current.iso8601,
+  rc_purchase_feedback_time_zone_value: Time.zone.tzinfo.identifier,
   rc_purchase_feedback_saved_date_value: purchase.persisted? ? purchase.purchase_date_in_database&.iso8601 : nil,
   rc_purchase_feedback_saved_policy_value: purchase.persisted? ? purchase.store_policy_id_in_database : nil,
   rc_purchase_feedback_saved_return_by_value: purchase.persisted? ? purchase.return_by_in_database&.iso8601 : nil
@@ -27,7 +30,7 @@
   <%= hidden_field_tag :sample, @sample_purchase.item_name if @sample_purchase %>
   <%= hidden_field_tag :purchase_id, purchase.id if purchase.persisted? %>
   <% if purchase.errors.any? %>
-    <div class="rc-form-errors" role="alert" aria-live="polite" tabindex="-1" data-controller="rc-error-focus">
+    <div class="rc-form-errors" role="alert" aria-live="polite" tabindex="-1" autofocus data-controller="rc-error-focus">
       <strong>Please correct the following:</strong>
       <ul>
         <% purchase.errors.full_messages.each do |message| %>
@@ -57,9 +60,10 @@
       </div>
       <div class="rc-form-field">
         <%= form.label :price, "Price", class: "form-label" %>
-        <div class="rc-input-prefix"><span aria-hidden="true">$</span><%= form.number_field :price, class: "form-control", min: "0", step: "0.01", placeholder: "0.00",
+        <div class="rc-input-prefix"><span aria-hidden="true">$</span><%= form.number_field :price, class: "form-control", min: "0", max: "99999999.99", step: "0.01", placeholder: "0.00",
               data: { rc_purchase_feedback_target: "price" },
-              aria: purchase.errors[:price].any? ? { invalid: true, describedby: price_error_id } : {} %></div>
+              aria: { invalid: purchase.errors[:price].any?, describedby: [ "#{id_prefix}-price-hint", (price_error_id if purchase.errors[:price].any?) ].compact.join(" ") } %></div>
+        <p id="<%= id_prefix %>-price-hint" class="rc-form-helper">Optional. Leave blank to save as $0.00.</p>
         <% if purchase.errors[:price].any? %>
           <ul id="<%= price_error_id %>" class="auth-field-errors">
             <% purchase.errors.full_messages_for(:price).each do |message| %><li><%= message %></li><% end %>
@@ -90,6 +94,7 @@
     </div>
     <% if policies.empty? %>
       <p class="rc-policy-help" role="status">Create a store return policy before adding your first purchase.</p>
+      <p class="rc-form-helper">The Add Purchase button stays disabled until you have a store policy. <% unless preview %>Your entered purchase details will be restored when you create a policy and return to this form.<% end %></p>
     <% else %>
       <div class="rc-form-field">
         <%= form.label :store_policy_id, "Store Policy", class: "form-label" %>
@@ -97,7 +102,7 @@
               { prompt: "Select a store policy" }, { class: "form-select", required: true,
                 data: { rc_purchase_feedback_target: "policy" },
                 aria: policy_errors.any? ? { invalid: true, describedby: policy_error_id } : {} } %>
-        <p class="rc-form-helper">Select the store whose return window applies to this purchase.</p>
+        <p class="rc-form-helper">Select the store and the number of days it allows for returns. A store can have different return windows.</p>
         <p id="<%= id_prefix %>-store-policy-id-live" class="rc-live-error" aria-live="polite" data-rc-purchase-feedback-target="error" data-field="store_policy_id"></p>
       </div>
     <% end %>
@@ -109,13 +114,13 @@
     <p class="rc-form-helper">
       <% unless preview %>
         <% handoff_method = purchase.persisted? ? "patch" : "post" %>
-        <%= button_tag "Create Store Policy", type: "submit", class: "rc-card-link", formaction: from_purchase_store_policies_path,
-              formnovalidate: true, data: { turbo_frame: "purchase_editor" }, name: "authenticity_token",
-              value: form_authenticity_token(form_options: { action: from_purchase_store_policies_path, method: handoff_method }) %>
+        <%= button_tag "Create Store Policy", type: "submit", class: (policies.empty? ? "rc-btn rc-btn-primary" : "rc-card-link"), formaction: from_purchase_store_policies_path,
+              formnovalidate: true, name: "authenticity_token",
+              value: form_authenticity_token(form_options: { action: from_purchase_store_policies_path, method: handoff_method }), data: { turbo_frame: "purchase_editor", turbo_submits_with: "Opening…" } %>
       <% else %>
         <%= link_to "Create Store Policy", new_store_policy_path(origin: "purchase", sample: @sample_purchase&.item_name), class: "rc-card-link" %>
       <% end %>
-      if your store is missing.
+      <%= "if your store is missing." unless policies.empty? %>
     </p>
     <p class="rc-deadline-note"><strong><%= t("ui.deadline_label") %></strong><%= t("ui.deadline_hint") %></p>
   </section>
@@ -135,7 +140,9 @@
         <% end %>
       </div>
       <p id="purchase-status-hint" class="rc-field-hint">Active means you haven't decided whether to keep or return this purchase.</p>
-      <p class="rc-field-hint"><%= t("ui.current_deadline") %><%= purchase.return_by ? l(purchase.return_by, format: :long) : t("ui.calculated_later") %></p>
+      <% if purchase.persisted? %>
+        <p class="rc-field-hint"><%= t("ui.current_deadline") %> <%= l(purchase.return_by_in_database, format: :long) %></p>
+      <% end %>
     </section>
   <% unless preview %>
     <section class="card rc-form-panel rc-save-summary" aria-labelledby="<%= id_prefix %>-save-summary">
@@ -144,7 +151,7 @@
         <dt>Store policy</dt><dd data-rc-purchase-feedback-target="store"><%= purchase.store_policy&.label || "Choose a store policy" %></dd>
         <dt>Price</dt><dd data-rc-purchase-feedback-target="savedPrice"><%= number_to_currency(purchase.price || 0) %></dd>
         <dt>Return by</dt><dd data-rc-purchase-feedback-target="returnBy"><%= purchase.return_by ? l(purchase.return_by, format: :long) : "Choose a purchase date and store policy" %></dd>
-        <dt data-rc-purchase-feedback-target="daysLeftLabel">Days left</dt><dd data-rc-purchase-feedback-target="daysLeft"><%= purchase.return_by ? purchase.days_left : "—" %></dd>
+        <dt data-rc-purchase-feedback-target="daysLeftLabel" <%= "hidden" unless Purchase::OPEN_STATUSES.include?(purchase.status) %>>Deadline status</dt><dd data-rc-purchase-feedback-target="daysLeft" <%= "hidden" unless Purchase::OPEN_STATUSES.include?(purchase.status) %>><% days = purchase.days_left %><%= if days.nil? then "—" elsif days.negative? then purchase.status == "returning" ? "Overdue by #{pluralize(days.abs, "day")}" : "Expired #{pluralize(days.abs, "day")} ago" elsif days.zero? then "Due today" elsif days == 1 then "Due tomorrow" else "#{days} days left" end %></dd>
       </dl>
       <p class="rc-field-hint">Nothing is saved until you choose <%= purchase.persisted? ? "Save Purchase" : "Add Purchase" %>.</p>
     </section>
@@ -153,8 +160,8 @@
     <% if preview %>
       <button type="button" class="rc-btn rc-btn-outline" data-action="rc-purchase-preview#close"><%= t("ui.cancel") %></button>
     <% else %>
-      <%= link_to t("ui.cancel"), dashboard_path, class: "rc-btn rc-btn-outline", data: { modal_dismiss: true } %>
+      <%= link_to t("ui.cancel"), dashboard_path, class: "rc-btn rc-btn-outline", data: { modal_dismiss: true, rc_unsaved_form_target: "cancelLink" } %>
     <% end %>
-    <%= form.submit(purchase.persisted? ? "Save Purchase" : "Add Purchase", class: "rc-btn rc-btn-primary", disabled: policies.empty?, data: (preview ? { rc_purchase_preview_target: "submitButton" } : {})) %>
+    <%= form.submit(purchase.persisted? ? "Save Purchase" : "Add Purchase", class: "rc-btn rc-btn-primary", disabled: policies.empty?, data: (preview ? { rc_purchase_preview_target: "submitButton" } : { turbo_submits_with: "Saving…" })) %>
   </div>
 <% end %>

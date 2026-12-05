@@ -17,9 +17,15 @@
     <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
     <%= javascript_importmap_tags %>
   </head>
-  <body class="rc-body" data-controller="rc-purchase-preview">
+  <body class="rc-body" data-rc-ui-account="<%= Current.user&.id %>" data-controller="rc-purchase-preview rc-request-feedback" data-action="turbo:before-fetch-request@document->rc-request-feedback#clear turbo:fetch-request-error@document->rc-request-feedback#error turbo:before-cache@document->rc-request-feedback#clear">
     <%= render "shared/authenticated_header" if authenticated? %>
     <%= yield %>
+    <div class="rc-editor-loading" role="status">Loading editor…</div>
+    <div class="rc-request-error" data-rc-request-feedback-target="message" hidden>
+      <p role="alert" data-rc-request-feedback-target="text"></p>
+      <% if authenticated? %><%= render "shared/network_recovery" %><% end %>
+      <button type="button" class="rc-dialog-close" aria-label="Dismiss network error" data-action="rc-request-feedback#clear"><span aria-hidden="true">×</span><span class="rc-visually-hidden">Dismiss network error</span></button>
+    </div>
     <%= render "shared/purchase_modal" if authenticated? && !content_for?(:purchase_editor_page) %>
     <% if authenticated? && purchase_preview_enabled? %>
       <%= render "shared/purchase_preview" %>

@@ -1,7 +1,13 @@
+<% if flash[:password_reset_requested] %>
+  <% content_for :head do %>
+    <meta name="turbo-cache-control" content="no-cache">
+  <% end %>
+<% end %>
+
 <main class="auth-page auth-form-container">
   <h1><%= t("ui.sign_in") %></h1>
   <% if flash[:password_reset_requested] %>
-    <div id="password-reset-request-status" class="auth-notice rc-alert" role="status" tabindex="-1" autofocus>
+    <div id="password-reset-request-status" class="auth-notice rc-alert" role="status" tabindex="-1" autofocus data-controller="rc-error-focus">
       <h2>Check your email</h2>
       <p>If an account exists for that address, password-reset instructions will be sent when permitted by our security limits.</p>
       <p>Check your inbox and spam folder.</p>

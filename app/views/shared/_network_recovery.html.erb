@@ -1,0 +1,18 @@
+<%# A read-only visit, not a retry of the failed POST/PATCH/DELETE. %>
+<% recovery_path = case controller_name
+   when "history" then history_path
+   when "store_policies" then store_policies_path
+   when "settings" then settings_path
+   else dashboard_path
+   end %>
+<%= link_to "Refresh list / check saved changes", recovery_path, class: "rc-card-link rc-network-recovery", data: { turbo: false } %>
+<%= link_to "Check saved changes in a new tab", recovery_path, class: "rc-card-link rc-network-recovery", target: "_blank", rel: "noopener noreferrer", data: { turbo: false } %>
+<% if %w[dashboard history purchases].include?(controller_name) %>
+  <p class="rc-form-helper">A saved status change can move a purchase between Dashboard and History. Check both lists before retrying.</p>
+  <div class="rc-network-recovery-actions">
+    <%= link_to "Check Dashboard", dashboard_path, class: "rc-card-link rc-network-recovery", data: { turbo: false } %>
+    <%= link_to "Check History", history_path, class: "rc-card-link rc-network-recovery", data: { turbo: false } %>
+    <%= link_to "History in a new tab", history_path, class: "rc-card-link rc-network-recovery", target: "_blank", rel: "noopener noreferrer", data: { turbo: false } %>
+    <%= link_to "Dashboard in a new tab", dashboard_path, class: "rc-card-link rc-network-recovery", target: "_blank", rel: "noopener noreferrer", data: { turbo: false } %>
+  </div>
+<% end %>

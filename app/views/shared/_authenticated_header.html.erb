@@ -9,7 +9,7 @@
       <%= link_to "Store Policies", store_policies_path, class: "rc-navlink #{'active' if controller_name == 'store_policies'}", aria: { current: ("page" if controller_name == "store_policies") } %>
     </div>
     <div class="rc-header-actions">
-      <details class="profile-menu rc-account-menu">
+      <details class="profile-menu rc-account-menu" data-controller="rc-card-more" data-action="click@document->rc-card-more#dismiss keydown.esc->rc-card-more#closeOnEscape">
         <summary class="rc-avatar-button" aria-label="<%= t('ui.profile_menu') %>">
           <span class="rc-avatar" aria-hidden="true"><%= Current.user.email_address.first.upcase %></span>
           <span class="rc-account-email"><%= Current.user.email_address %></span>
@@ -18,7 +18,6 @@
         <div class="rc-dropdown profile-menu-content">
           <p class="rc-dropdown-label profile-account-label">Account</p>
           <p class="rc-dropdown-email auth-hint"><%= Current.user.email_address %></p>
-          <hr class="profile-menu-divider">
           <%= link_to settings_path, class: "rc-dropdown-item" do %><span class="profile-settings-icon" aria-hidden="true"></span><%= t("ui.settings") %><% end %>
           <%= button_to session_path, method: :delete, class: "rc-dropdown-item rc-logout" do %><span class="profile-logout-icon" aria-hidden="true"></span><%= t("ui.sign_out") %><% end %>
         </div>

@@ -1,0 +1,6 @@
+<%# Reuse iteration2-frontend's arrows, page label and layout, with browser-only buttons. %>
+<nav class="rc-pagination rc-pagination-inline" aria-label="<%= local_assigns.fetch(:label, "Pagination") %>" data-rc-purchase-filter-target="pagination" hidden>
+  <button type="button" class="rc-btn rc-btn-outline rc-pagination-arrow" data-rc-purchase-filter-target="previous" data-action="rc-purchase-filter#previous" disabled><svg class="rc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg><span class="rc-visually-hidden">Previous page</span></button>
+  <span class="rc-page-status" data-rc-purchase-filter-target="pageStatus" aria-live="polite">Page 1 of 1</span>
+  <button type="button" class="rc-btn rc-btn-outline rc-pagination-arrow" data-rc-purchase-filter-target="next" data-action="rc-purchase-filter#next" disabled><svg class="rc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg><span class="rc-visually-hidden">Next page</span></button>
+</nav>

@@ -9,7 +9,8 @@ Feature: Manage access to ReturnClock
     And I sign up with email "new@example.com" and password "Password1!"
     Then I should see the "Dashboard" heading
     And I should see "Account created successfully!" in the main content
-    And I should see "No purchases yet." in the main content
+    And I should see "Sample purchase" in the main content
+    And I should see "Sample Store" in the main content
 
   Scenario: Reject signup when password confirmation does not match
     Given I visit the landing page
