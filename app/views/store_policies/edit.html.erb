@@ -1,6 +1,13 @@
 <% content_for :purchase_editor_page, "true" %>
+<%# Editor snapshots may contain a one-use purchase draft. Never restore them from Turbo cache. %>
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
 <%= turbo_frame_tag "purchase_editor", target: (turbo_frame_request? ? nil : "_top") do %>
-<main class="rc-page rc-purchase-editor">
+<main class="rc-page rc-purchase-editor" data-turbo-prefetch="false">
+<% if request.get? && params[:confirm_delete] == "1" %>
+  <%= render "delete_confirmation", store_policy: @store_policy %>
+<% else %>
   <nav class="rc-breadcrumb" aria-label="<%= t('ui.breadcrumbs') %>">
     <%= link_to "Store Policies", store_policies_path %>
     <span>/</span><span>Edit</span>
@@ -17,5 +24,6 @@
     </section>
     <p class="rc-editor-navigation"><%= link_to "Back to Store Policies", store_policies_path %></p>
   </div>
+<% end %>
 </main>
 <% end %>

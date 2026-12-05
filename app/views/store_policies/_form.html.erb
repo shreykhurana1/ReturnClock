@@ -1,6 +1,8 @@
 <%= render "shared/form_errors", record: @store_policy %>
 
-<%= form_with model: @store_policy, class: "rc-purchase-form", data: { modal_save: !@from_purchase, turbo_frame: ("purchase_editor" if @from_purchase) } do |form| %>
+<%= form_with model: @store_policy, class: "rc-purchase-form", data: { modal_save: !@from_purchase, turbo_frame: ("purchase_editor" if @from_purchase),
+      controller: "rc-unsaved-form", action: "rc:discard->rc-unsaved-form#discard turbo:submit-start->rc-unsaved-form#start turbo:before-fetch-response->rc-unsaved-form#beforeResponse turbo:submit-end->rc-unsaved-form#finish turbo:before-visit@document->rc-unsaved-form#beforeVisit beforeunload@window->rc-unsaved-form#beforeUnload input->rc-unsaved-form#updateStatus change->rc-unsaved-form#updateStatus submit->rc-unsaved-form#preventDuplicate click@document->rc-unsaved-form#beforeLink:capture pointerdown@document->rc-unsaved-form#resumeProtection:capture keydown@document->rc-unsaved-form#resumeProtection:capture turbo:fetch-request-error@document->rc-unsaved-form#navigationFailed turbo:before-fetch-request@document->rc-unsaved-form#departureRequest turbo:before-fetch-response@document->rc-unsaved-form#departureResponse turbo:load@document->rc-unsaved-form#departureRendered turbo:frame-load@document->rc-unsaved-form#departureRendered",
+      rc_unsaved_form_recovered_value: @store_policy.errors.any?, rc_unsaved_form_origin_scope_value: Current.user.id, rc_unsaved_form_parent_draft_value: @purchase_draft_token.present?, rc_unsaved_form_return_url_value: @purchase_return_path } do |form| %>
   <%= hidden_field_tag :origin, "purchase" if @from_purchase %>
   <%= hidden_field_tag :draft, @purchase_draft_token if @purchase_draft_token.present? %>
   <%= hidden_field_tag :sample, params[:sample] if params[:sample].present? %>
@@ -31,15 +33,16 @@
   </div>
 
   <p class="rc-policy-help">ReturnClock uses this return window to calculate a purchase's deadline. Always check the actual store policy for exceptions.</p>
+  <div class="rc-policy-example"><strong>Example:</strong> Purchased December 1 + a 30-day return window = December 31 deadline. This is an example, not a store’s actual policy.</div>
   <% if @store_policy.persisted? %>
     <p class="rc-policy-help">Existing purchase deadlines stay unchanged. Changing a purchase's date or selected policy uses the current return window.</p>
   <% end %>
   <div class="rc-form-footer">
     <% if @from_purchase %>
-      <%= link_to t("ui.cancel"), @purchase_return_path, class: "rc-btn rc-btn-outline", data: { turbo_frame: "purchase_editor" } %>
+      <%= link_to t("ui.cancel"), @purchase_return_path, class: "rc-btn rc-btn-outline", data: { turbo_frame: "purchase_editor", turbo_prefetch: false } %>
     <% else %>
       <%= link_to t("ui.cancel"), store_policies_path, class: "rc-btn rc-btn-outline", data: { modal_dismiss: true } %>
     <% end %>
-    <%= form.submit(@store_policy.persisted? ? "Save Store Policy" : "Create Store Policy", class: "rc-btn rc-btn-primary") %>
+    <%= form.submit(@store_policy.persisted? ? "Save Store Policy" : "Create Store Policy", class: "rc-btn rc-btn-primary", data: { turbo_submits_with: "Saving…" }) %>
   </div>
 <% end %>
