@@ -28,5 +28,7 @@ class SessionsController < ApplicationController
     user.with_lock do
       start_new_session_for(user) if user.password_digest == verified_digest
     end
+  rescue ActiveRecord::RecordNotFound
+    false
   end
 end

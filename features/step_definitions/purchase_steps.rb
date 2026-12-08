@@ -1,3 +1,19 @@
+When("I open the policy form while the Dashboard finishes loading in another tab") do
+  uri = URI(page.current_url)
+  browser = page.driver.browser
+  other_tab = Rack::Test::Session.new(Rails.application, uri.host)
+  other_tab.get(dashboard_path, {}, "HTTP_COOKIE" => browser.current_session.cookie_jar.for(uri))
+  expect(other_tab.last_response.status).to eq(200)
+
+  click_button "Create Store Policy", exact: true
+
+  # Apply the older response after opening the policy editor, as a slow browser request would.
+  session_key = Rails.application.config.session_options.fetch(:key)
+  late_cookie = Array(other_tab.last_response.headers["set-cookie"]).find { |cookie| cookie.start_with?("#{session_key}=") }
+  expect(late_cookie).to be_present
+  browser.set_cookie(late_cookie, uri)
+end
+
 When("I create a store policy named {string} with a {int}-day return window") do |name, days|
   fill_in "Store Name", with: name
   fill_in "Return Window (days)", with: days

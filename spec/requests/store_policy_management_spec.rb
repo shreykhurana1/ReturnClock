@@ -109,6 +109,14 @@ RSpec.describe "Store policy management", type: :request do
       expect(frame.at_css("form")["data-modal-save"]).to eq("true")
     end
 
+    it "returns an error for a return window larger than the database can store" do
+      expect do
+        post store_policies_path, params: { store_policy: { store_name: "New Store", window_days: "2147483648" } }
+      end.not_to change(user.store_policies, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body.at_css("#store-policy-window-errors").text).to include("must be less than or equal to 2147483647")
+    end
+
     it "saves a policy from the dialog and returns to the policy list" do
       expect do
         post store_policies_path, headers: { "Turbo-Frame" => "purchase_editor" },

@@ -1,0 +1,29 @@
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
+
+<main class="rc-page rc-purchase-editor">
+  <nav class="rc-breadcrumb" aria-label="<%= t('ui.breadcrumbs') %>">
+    <%= link_to "Account settings", settings_path(anchor: "security") %>
+    <span>/</span><span>Delete account</span>
+  </nav>
+  <section class="card rc-form-panel rc-delete-panel" aria-labelledby="delete-account-title">
+    <h1 id="delete-account-title">Delete account</h1>
+    <p class="rc-delete-warning">Permanently delete the account for <strong><%= Current.user.email_address %></strong>?</p>
+    <p>This removes your purchases, store policies, and reminder settings and signs you out on all devices. This cannot be undone.</p>
+    <% if @deletion_error || flash[:alert] %>
+      <p id="account-deletion-error" class="auth-error" role="alert" tabindex="-1" data-controller="rc-error-focus"><%= @deletion_error || flash[:alert] %></p>
+    <% end %>
+    <%= form_with url: settings_account_deletion_path, scope: :user, method: :delete, class: "rc-purchase-form", data: { turbo: false } do |form| %>
+      <div class="rc-form-field">
+        <%= form.label :current_password, "Current password", class: "form-label" %>
+        <%= form.password_field :current_password, value: nil, required: true, maxlength: 72, autocomplete: "current-password", class: "form-control",
+              aria: { invalid: @password_error, describedby: ("account-deletion-error" if @password_error) } %>
+      </div>
+      <div class="rc-delete-actions">
+        <%= link_to t("ui.cancel"), settings_path(anchor: "security"), class: "rc-btn rc-btn-outline" %>
+        <%= form.submit "Permanently delete account", class: "rc-btn rc-btn-danger" %>
+      </div>
+    <% end %>
+  </section>
+</main>

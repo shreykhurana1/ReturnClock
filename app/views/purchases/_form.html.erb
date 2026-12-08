@@ -63,7 +63,7 @@
       </div>
       <div class="rc-form-field">
         <%= form.label :price, "Price", class: "form-label" %>
-        <div class="rc-input-prefix"><span aria-hidden="true">$</span><%= form.number_field :price, class: "form-control", min: "0", max: "99999999.99", step: "0.01", placeholder: "0.00",
+        <div class="rc-input-prefix"><span aria-hidden="true">$</span><%= form.number_field :price, class: "form-control", min: "0", max: Purchase::MAX_PRICE.to_s("F"), step: "0.01", placeholder: "0.00",
               data: { rc_purchase_feedback_target: "price" },
               aria: { invalid: purchase.errors[:price].any?, describedby: [ "#{id_prefix}-price-hint", (price_error_id if purchase.errors[:price].any?) ].compact.join(" ") } %></div>
         <p id="<%= id_prefix %>-price-hint" class="rc-form-helper">Optional. Leave blank to save as $0.00.</p>

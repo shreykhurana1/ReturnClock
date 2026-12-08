@@ -15,6 +15,7 @@ class Purchase < ApplicationRecord
   # lead time), then merely soon.
   URGENT_DAYS = 2
   SOON_DAYS = 7
+  MAX_PRICE = BigDecimal("99999999.99")
 
   belongs_to :user
   belongs_to :store_policy
@@ -29,7 +30,7 @@ class Purchase < ApplicationRecord
                     if: :deadline_needs_calculation?
 
   validates :item_name, presence: true
-  validates :price, numericality: { greater_than_or_equal_to: 0 }
+  validates :price, numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: MAX_PRICE }
   validates :purchase_date, presence: true
   validates :return_by, presence: true
   validates :status, inclusion: { in: STATUSES }

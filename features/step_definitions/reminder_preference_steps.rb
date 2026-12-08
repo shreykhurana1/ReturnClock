@@ -33,3 +33,19 @@ Then("the deadline reminder emails checkbox should be {word}") do |state|
   expected = { "checked" => true, "unchecked" => false }.fetch(state)
   expect(find_field("Email me return deadline reminders").checked?).to eq(expected)
 end
+
+When("deadline reminders are processed") do
+  delivered_count = ActionMailer::Base.deliveries.size
+  ReminderJob.perform_now
+  @deadline_reminders = ActionMailer::Base.deliveries.drop(delivered_count)
+end
+
+Then("no deadline reminders should be sent") do
+  expect(@deadline_reminders).to be_empty
+end
+
+Then("a deadline reminder about {string} should be sent to {string}") do |item, email|
+  message = @deadline_reminders.sole
+  expect(message.to).to eq([ email ])
+  expect(message.text_part.body.decoded).to include(item)
+end

@@ -12,6 +12,8 @@ Rails.application.routes.draw do
   get "settings", to: "settings#show"
   patch "settings", to: "settings#update"
   patch "settings/password", to: "account_passwords#update", as: :settings_password
+  get "settings/delete-account", to: "account_deletions#show", as: :settings_account_deletion
+  delete "settings/delete-account", to: "account_deletions#destroy"
   post "settings/reminder-email", to: "reminder_email_confirmations#create", as: :request_reminder_email_confirmation
   get "reminder-email/confirm", to: "reminder_email_confirmations#show", as: :reminder_email_confirmation
   post "reminder-email/confirm", to: "reminder_email_confirmations#confirm"

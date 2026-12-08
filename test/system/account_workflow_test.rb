@@ -161,6 +161,37 @@ class AccountWorkflowTest < ApplicationSystemTestCase
     page.driver.browser.execute_cdp("Emulation.setScriptExecutionDisabled", value: false)
   end
 
+  test "a shopper can cancel account deletion or confirm it using their current password" do
+    user = User.create!(email_address: "delete-account@example.com", password: "Password1!")
+    visit new_session_path
+    fill_in "Email", with: user.email_address
+    fill_in "Password", with: "Password1!"
+    click_button "Sign In"
+    assert_current_path dashboard_path
+    visit settings_path
+
+    within("#security") { click_link "Delete account" }
+    assert_selector "h1", text: "Delete account"
+    assert_text user.email_address
+    click_link "Cancel", exact: true
+    assert_current_path settings_path
+    assert User.exists?(user.id)
+
+    within("#security") { click_link "Delete account" }
+    fill_in "Current password", with: "WrongPassword1!"
+    click_button "Permanently delete account"
+    assert_selector "[role='alert']", text: "Current password is incorrect."
+    assert User.exists?(user.id)
+
+    fill_in "Current password", with: "Password1!"
+    click_button "Permanently delete account"
+    assert_current_path new_session_path
+    assert_text "Your account was deleted."
+    assert_not User.exists?(user.id)
+    visit settings_path
+    assert_current_path new_session_path
+  end
+
   test "an existing empty account has direct navigation at desktop and mobile widths" do
     user = User.create!(email_address: "old-empty@example.com", password: "Password1!")
     visit new_session_path
