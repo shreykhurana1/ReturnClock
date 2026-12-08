@@ -1,6 +1,6 @@
 # ReturnClock
 
-ReturnClock is a Ruby on Rails website for tracking purchases, return deadlines, and refunds. It was built for Columbia University's Engineering Software-as-a-Service course.
+ReturnClock is a Ruby on Rails website for tracking purchases, return deadlines, and refunds.
 
 - Live website: [ReturnClock](https://returnclock-a408217a60ef.herokuapp.com/)
 - GitHub: [shreykhurana1/ReturnClock](https://github.com/shreykhurana1/ReturnClock)
