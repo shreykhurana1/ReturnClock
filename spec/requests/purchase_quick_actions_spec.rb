@@ -24,10 +24,12 @@ RSpec.describe "Card quick actions and dashboard totals", type: :request do
   end
 
   it "offers no quick action once a purchase is decided or overdue" do
-    add_purchase(status: "keeping")
-    add_purchase(status: "active", item_name: "Overdue", purchase_date: Date.current - 40)
+    kept = add_purchase(status: "keeping")
+    overdue = add_purchase(status: "active", item_name: "Overdue", purchase_date: Date.current - 40)
     get history_path
-    expect(response.parsed_body.css(".purchase-card").map { |card| quick_labels(card) }).to all(be_empty)
+    cards = response.parsed_body.css(".purchase-card")
+    expect(cards.map { |card| card["id"] }).to contain_exactly("purchase_#{kept.id}", "purchase_#{overdue.id}")
+    expect(cards.map { |card| quick_labels(card) }).to all(be_empty)
   end
 
   it "explains why an expired card still has Active as its saved status" do
@@ -67,16 +69,36 @@ RSpec.describe "Card quick actions and dashboard totals", type: :request do
     expect(response.parsed_body.at_css("[role='alert']").text).to include("Status is not included in the list")
   end
 
+  it "replaces the dashboard after a Turbo refund action and shows the purchase in History" do
+    purchase = add_purchase(status: "refund_pending", price: 37.25)
+    active = add_purchase
+
+    patch purchase_path(purchase), params: { purchase: { status: "refunded" }, quick: 1 },
+      headers: { "Accept" => Mime[:turbo_stream].to_s }
+
+    expect(response).to have_http_status(:ok)
+    expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
+    stream = Nokogiri::HTML.fragment(response.body).at_css("turbo-stream[action='replace'][target='dashboard']")
+    dashboard = stream.at_css("template main#dashboard")
+    expect(dashboard.css(".purchase-card").map { |card| card["id"] }).to eq([ "purchase_#{active.id}" ])
+    expect(dashboard.at_css("#quick-action-status").text).to include("Marked as refunded")
+    totals = dashboard.css(".rc-stat").to_h { |stat| [ stat.at_css(".rc-stat-title").text, stat.at_css("strong").text ] }
+    expect(totals).to include("Money at risk" => "$20.00", "Value of refunded items" => "$37.25")
+    expect(purchase.reload).to have_attributes(status: "refunded", refunded_at: Date.current)
+
+    get history_path
+    card = response.parsed_body.at_css("#purchase_#{purchase.id}")
+    expect(card.at_css(".rc-chip").text).to eq("Refunded")
+  end
+
   it "shows money at risk for active and returning purchases only" do
     add_purchase(status: "active", price: 20)
     add_purchase(status: "returning", price: 30)
-    add_purchase(status: "shipped_back", price: 50)
+    add_purchase(status: "shipped_back", price: 81)
     get dashboard_path
-    stats = response.parsed_body.css(".rc-stat").map(&:text).join(" ")
-    expect(stats).to include("Money at risk", "$50.00", "Value of refunded items")
-    refunded_value = response.parsed_body.css(".rc-stat").find { |stat| stat.at_css(".rc-stat-title").text == "Value of refunded items" }
-    expect(refunded_value.at_css("strong").text).to eq("$0.00")
-    expect(stats).not_to include("Tracked purchase value")
+    totals = response.parsed_body.css(".rc-stat").to_h { |stat| [ stat.at_css(".rc-stat-title").text, stat.at_css("strong").text ] }
+    expect(totals).to include("Money at risk" => "$50.00", "Value of refunded items" => "$0.00")
+    expect(totals).not_to have_key("Tracked purchase value")
   end
 
   it "totals the signed-in user's original refunded purchase prices, excluding examples" do

@@ -31,6 +31,25 @@ RSpec.describe "Authentication", type: :request do
       expect(cookies[:session_id]).to be_blank
     end
 
+    it "shows the duplicate email error when registration loses the database uniqueness race" do
+      email = user.email_address
+      original_digest = user.password_digest
+      # Simulate validation finishing before the other signup commits. The database index still runs.
+      validator = User.validators_on(:email_address).find { |item| item.kind == :uniqueness }
+      allow(validator).to receive(:validate_each)
+      conflicting_password = "Different2!"
+
+      expect do
+        post sign_up_path, params: { user: attributes.merge(email_address: " #{email.upcase} ",
+          password: conflicting_password, password_confirmation: conflicting_password) }
+      end.not_to change { [ User.count, Session.count, StorePolicy.count, Purchase.count ] }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body.at_css("#email-errors").text).to include("Email address has already been taken")
+      expect(cookies[:session_id]).to be_blank
+      expect(user.reload.password_digest).to eq(original_digest)
+    end
+
     {
       email_address: "invalid", password: "weak", password_confirmation: "Mismatch1!"
     }.each do |attribute, value|

@@ -10,7 +10,7 @@ class SignUpsController < ApplicationController
     @user = User.new(sign_up_params)
     @user.tour_seen = false
 
-    if @user.save
+    if save_user
       create_sample_records(@user)
       start_new_session_for(@user)
       redirect_to dashboard_path, notice: "Account created successfully!"
@@ -20,6 +20,13 @@ class SignUpsController < ApplicationController
   end
 
   private
+
+  def save_user
+    @user.save
+  rescue ActiveRecord::RecordNotUnique
+    @user.errors.add(:email_address, :taken)
+    false
+  end
 
   def create_sample_records(user)
     policy = user.store_policies.create(store_name: "Sample Store", window_days: 30)

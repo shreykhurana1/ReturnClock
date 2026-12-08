@@ -35,8 +35,19 @@ When("I quickly update purchase {string} to status {string}") do |name, status|
 end
 
 Then("purchase {string} should show status {string}") do |name, status|
-  within(find(".purchase-card", text: name, exact_text: false)) do
-    expect(page).to have_selector(".rc-chip", exact_text: status)
+  card = find(".purchase-card h2", exact_text: name).ancestor(".purchase-card")
+  expect(card).to have_selector(".rc-card-top .rc-chip", exact_text: status)
+end
+
+Then("purchase {string} should be listed under {string}") do |name, heading|
+  section = find("main section h2", exact_text: heading).ancestor("section")
+  expect(section).to have_selector(".purchase-card h2", exact_text: name)
+end
+
+Then("the Dashboard should show {string} for {string}") do |amount, label|
+  within("[role='group'][aria-label='Purchase overview']") do
+    statistic = find(".rc-stat-title", exact_text: label).ancestor(".rc-stat")
+    expect(statistic).to have_selector("strong", exact_text: amount)
   end
 end
 

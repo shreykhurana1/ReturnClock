@@ -9,8 +9,10 @@ Feature: Manage access to ReturnClock
     And I sign up with email "new@example.com" and password "Password1!"
     Then I should see the "Dashboard" heading
     And I should see "Account created successfully!" in the main content
-    And I should see "Sample purchase" in the main content
-    And I should see "Sample Store" in the main content
+    And the "Sample purchase" card should show "Sample Store"
+    When I follow "History"
+    Then purchase "Sample kept purchase" should show status "Keeping"
+    And purchase "Sample refunded purchase" should show status "Refunded"
 
   Scenario: Reject signup when password confirmation does not match
     Given I visit the landing page

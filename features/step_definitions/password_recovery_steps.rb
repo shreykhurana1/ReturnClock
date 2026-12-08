@@ -8,8 +8,13 @@ ensure
   ActionMailer::Base.deliveries.clear
 end
 
-When("I open the password reset link sent to {string}") do |email|
-  message = ActionMailer::Base.deliveries.sole
+Then("{int} password reset message(s) should be sent") do |count|
+  expect(ActionMailer::Base.deliveries.size).to eq(count)
+end
+
+When("I open the password reset link from message {int} sent to {string}") do |number, email|
+  expect(ActionMailer::Base.deliveries.size).to eq(number)
+  message = ActionMailer::Base.deliveries.fetch(number - 1)
   expect(message.to).to eq([ email ])
   link = URI.parse(Nokogiri::HTML(message.html_part.body.decoded).at_css("a")["href"])
   visit link.request_uri

@@ -143,6 +143,26 @@ RSpec.describe "Self-service reminder email confirmation", type: :request do
     expect(response).to redirect_to(new_session_path)
   end
 
+  it "keeps consent and lets the shopper retry when the confirmation job cannot be queued" do
+    allow(ReminderEmailConfirmationJob).to receive(:perform_later).and_raise(ActiveJob::EnqueueError)
+
+    expect { opt_in }.not_to change(ActionMailer::Base.deliveries, :count)
+    expect(response).to redirect_to(settings_path(section: "alerts", anchor: "alerts"))
+    follow_redirect!
+    expect(response.parsed_body.at_css("#alerts [role='alert']").text).to include("We could not request a confirmation email.")
+    expect(response.body).not_to include("Confirmation email requested.")
+    expect(user.reload).to have_attributes(email_reminders_opted_in: true, reminder_email_verified_address: nil)
+
+    allow(ReminderEmailConfirmationJob).to receive(:perform_later).and_call_original
+    travel 6.minutes do
+      perform_enqueued_jobs { post request_reminder_email_confirmation_path }
+      expect(response).to redirect_to(settings_path(section: "alerts", anchor: "alerts"))
+      expect(ActionMailer::Base.deliveries.sole.to).to eq([ user.email_address ])
+      post reminder_email_confirmation_path, params: { token: email_token }
+      expect(user.reload).to be_reminder_email_verified
+    end
+  end
+
   it "requires a CSRF token to consume the confirmation when forgery protection is on" do
     perform_enqueued_jobs { opt_in }
     controller = ReminderEmailConfirmationsController

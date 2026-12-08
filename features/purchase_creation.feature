@@ -10,21 +10,23 @@ Feature: Record a first purchase
     And I sign in with email "shopper@example.com" and password "Password1!"
     And I follow "Add Purchase"
     Then I should see "Create a store return policy before adding your first purchase." in the main content
+    And the "Add Purchase" button should be disabled
     When I fill in "Item Name" with "Textbook"
     And I fill in "Price" with "49.99"
     And I fill in "Purchase Date" with "2026-11-09"
     And I open the policy form while the Dashboard finishes loading in another tab
     And I create a store policy named "Campus Store" with a 30-day return window
-    Then the store policy "Campus Store — 30 days" should be selected
+    Then I should see the "Add Purchase" heading
+    And I should see "Store return policy created." in the main content
+    And the store policy "Campus Store — 30 days" should be selected
     And the purchase status "Active" should be selected
     And the "Item Name" field should contain "Textbook"
     And the "Price" field should contain "49.99"
     And the "Purchase Date" field should contain "2026-11-09"
     When I press "Add Purchase"
     Then I should see the "Dashboard" heading
-    And I should see "Textbook" in the main content
-    And I should see "Campus Store" in the main content
-    And I should see "$49.99" in the main content
+    And the "Textbook" card should show "Campus Store"
+    And the "Textbook" card should show "$49.99"
     And purchase "Textbook" should have a deadline 30 days from today
 
   Scenario Outline: Reject incomplete or invalid purchase details without adding a purchase
