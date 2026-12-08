@@ -1,3 +1,7 @@
+When("{int} minutes pass") do |minutes|
+  travel minutes.minutes
+end
+
 When("I set deadline alerts to {string}") do |preference|
   select preference, from: "Reminder lead time"
   click_button "Save settings"
@@ -17,8 +21,8 @@ end
 
 Then("purchase {string} should show {string} dated today") do |name, label|
   card = find(".purchase-card h2", exact_text: name).ancestor(".purchase-card")
-  expect(card).to have_selector(".rc-outcome", text: label)
-  expect(card).to have_selector(".rc-outcome time[datetime='#{Date.current.iso8601}']")
+  outcome = card.find(".rc-outcome", text: label)
+  expect(outcome).to have_selector("time[datetime='#{Date.current.iso8601}']")
 end
 
 When("I set my time zone to {string}") do |zone|
@@ -26,6 +30,6 @@ When("I set my time zone to {string}") do |zone|
   click_button "Save settings"
 end
 
-Then("my time zone should be saved as {string} for {string}") do |zone, email|
-  expect(User.find_by!(email_address: email).time_zone).to eq(zone)
+Then("my time zone should be set to {string}") do |zone|
+  expect(find_field("Time zone").value).to eq(zone)
 end

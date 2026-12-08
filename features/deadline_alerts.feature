@@ -18,4 +18,5 @@ Feature: Choose when my return deadlines need urgent attention
     Then I should see "Settings updated." in the main content
     When I follow "Dashboard"
     Then purchase "Lamp" should show a "red" deadline indicator
+    And the "Lamp" card should show "Due in 5 days"
     And purchase "Lamp" should have a deadline 5 days from today

@@ -11,7 +11,7 @@ RSpec.describe "Password recovery", type: :request do
   end
 
   it "gives known and unknown addresses the same response and queues the same work" do
-    [ " RECOVERY@example.com ", "unknown@example.com" ].each do |address|
+    [ " #{user.email_address.upcase} ", "unknown@example.com" ].each do |address|
       expect { post passwords_path, params: { email_address: address } }
         .to have_enqueued_job(PasswordResetJob).with(address.strip.downcase, completed: false)
       expect(response).to have_http_status(:see_other)
@@ -22,19 +22,31 @@ RSpec.describe "Password recovery", type: :request do
   end
 
   it "limits reset requests and reset submissions independently" do
-    allow(PasswordsController.cache_store).to receive(:increment)
-      .with(a_string_including("passwords:request:"), 1, expires_in: 3.minutes).and_return(11)
-    allow(PasswordsController.cache_store).to receive(:increment)
-      .with(a_string_including("passwords:reset:"), 1, expires_in: 3.minutes).and_return(11)
+    counter = ActiveSupport::Cache::MemoryStore.new
+    allow(PasswordsController.cache_store).to receive(:increment) do |key, amount, **options|
+      counter.increment(key, amount, **options)
+    end
 
-    expect { post passwords_path, params: { email_address: user.email_address } }
-      .not_to have_enqueued_job(PasswordResetJob)
-    expect(response).to have_http_status(:see_other)
-    expect(response).to redirect_to(new_session_path)
-    follow_redirect!
-    expect_reset_request_banner
-    expect { submit_reset }.not_to change { user.reload.password_digest }
-    expect(response).to redirect_to(new_password_path)
+    travel_to Time.utc(2026, 12, 1, 12) do
+      10.times do
+        submit_reset(credentials.merge(password_confirmation: "Mismatch3!"))
+        expect(response).to have_http_status(:unprocessable_content)
+      end
+      expect { submit_reset }.not_to change { user.reload.password_digest }
+      expect(response).to redirect_to(new_password_path)
+      follow_redirect!
+      expect(response.body).to include("Please wait before trying again.")
+
+      expect { post passwords_path, params: { email_address: user.email_address } }
+        .to have_enqueued_job(PasswordResetJob).with(user.email_address, completed: false)
+      9.times { post passwords_path, params: { email_address: "" } }
+      expect { post passwords_path, params: { email_address: "another@example.com" } }
+        .not_to have_enqueued_job(PasswordResetJob)
+      expect(response).to have_http_status(:see_other)
+      expect(response).to redirect_to(new_session_path)
+      follow_redirect!
+      expect_reset_request_banner
+    end
   end
 
   it "applies the same cooldown and daily email limit to known and unknown addresses" do

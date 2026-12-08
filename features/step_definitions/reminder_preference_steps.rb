@@ -12,8 +12,9 @@ When("I opt in to deadline reminder emails") do
   check "Email me return deadline reminders"
 end
 
-When("I confirm my reminder email using the message sent to {string}") do |email|
-  message = ActionMailer::Base.deliveries.sole
+When("I confirm my reminder email using message {int} sent to {string}") do |number, email|
+  expect(ActionMailer::Base.deliveries.size).to eq(number)
+  message = ActionMailer::Base.deliveries.fetch(number - 1)
   expect(message.to).to eq([ email ])
   link = URI.parse(Nokogiri::HTML(message.html_part.body.decoded).at_css("a")["href"])
   visit link.request_uri

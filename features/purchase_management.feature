@@ -88,6 +88,7 @@ Feature: Manage purchases and saved store policies
     Then purchase "Textbook" should show status "Shipped back"
     When I quickly update purchase "Textbook" to status "Refund pending"
     Then purchase "Textbook" should show status "Refund pending"
+    And purchase "Textbook" should show "Shipped back on" dated today
     When I quickly update purchase "Textbook" to status "Refunded"
     Then I should see the "History" heading
     And purchase "Textbook" should show status "Refunded"
@@ -99,15 +100,21 @@ Feature: Manage purchases and saved store policies
     When I choose "Return it" for purchase "Textbook"
     Then I should see the "Dashboard" heading
     And purchase "Textbook" should show status "Returning"
+    And the Dashboard should show "$49.99" for "Money at risk"
     When I choose "Sent it back" for purchase "Textbook"
     Then purchase "Textbook" should show status "Shipped back"
+    And purchase "Textbook" should be listed under "Awaiting refunds"
     And purchase "Textbook" should show "Shipped back on" dated today
+    And purchase "Textbook" should have a deadline 30 days from today
+    And the Dashboard should show "$0.00" for "Money at risk"
+    And the Dashboard should show "$0.00" for "Value of refunded items"
     When I choose "Refund received" for purchase "Textbook"
     Then I should see the "History" heading
     And purchase "Textbook" should show status "Refunded"
     And purchase "Textbook" should show "Refunded on" dated today
     When I follow "Dashboard"
     Then I should not see a purchase named "Textbook"
+    And the Dashboard should show "$49.99" for "Value of refunded items"
 
   Scenario: Start a return for an expired purchase from History
     When I edit purchase "Textbook"

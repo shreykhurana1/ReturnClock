@@ -20,6 +20,10 @@ When("I create a store policy named {string} with a {int}-day return window") do
   click_button "Create Store Policy"
 end
 
+Then("the {string} button should be disabled") do |label|
+  expect(page).to have_button(label, exact: true, disabled: true)
+end
+
 Then("the store policy {string} should be selected") do |name|
   expect(page).to have_select("Store Policy", selected: name)
 end
