@@ -1,6 +1,6 @@
 # ReturnClock
 
-ReturnClock is a Ruby on Rails website for tracking purchases and return deadlines, built for Columbia University’s Engineering Software-as-a-Service course.
+ReturnClock is a Ruby on Rails website for tracking purchases, return deadlines, and refunds. It was built for Columbia University's Engineering Software-as-a-Service course.
 
 - Live website: [ReturnClock](https://returnclock-a408217a60ef.herokuapp.com/)
 - GitHub: [shreykhurana1/ReturnClock](https://github.com/shreykhurana1/ReturnClock)
@@ -75,6 +75,8 @@ Open [http://localhost:3000](http://localhost:3000).
 
 From the repository root, prepare the separate test database and run RSpec, Cucumber, and Rails Minitest. RSpec writes line and branch coverage to `coverage/index.html`.
 
+The final test run passed 585 RSpec examples, 47 Cucumber scenarios (777 steps), 43 Chrome system tests, 14 Rails tests, and 11 JavaScript tests. RSpec measured 97.21% line coverage and 88.68% branch coverage.
+
 ```bash
 RAILS_ENV=test bin/rails db:test:prepare
 bundle exec rspec
@@ -102,6 +104,6 @@ bin/importmap audit
 
 Development and test use Action Mailer’s in-memory `:test` delivery method. Production uses Solid Queue for password recovery, reminder verification, and the hourly deadline reminder job. Live delivery depends on the environment’s mail configuration and feature settings. Deadline reminders require both consent and verification and exclude onboarding sample purchases.
 
-## References / Acknowledgments
+## Acknowledgments
 
 AI tools, including [ChatGPT](https://chatgpt.com/), [Codex](https://openai.com/codex/), and [Claude](https://claude.ai/), were used for implementation assistance, debugging, and testing.
