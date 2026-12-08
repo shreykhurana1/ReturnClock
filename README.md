@@ -1,6 +1,6 @@
 # ReturnClock
 
-ReturnClock is a Ruby on Rails website for tracking purchases and return deadlines. Users can save store-specific return policies, manage returns and refunds, and view their purchase history.
+ReturnClock is a Ruby on Rails website for tracking purchases and return deadlines, built for Columbia University’s Engineering Software-as-a-Service course.
 
 - Live website: [ReturnClock](https://returnclock-a408217a60ef.herokuapp.com/)
 - GitHub: [shreykhurana1/ReturnClock](https://github.com/shreykhurana1/ReturnClock)
@@ -16,13 +16,13 @@ ReturnClock is a Ruby on Rails website for tracking purchases and return deadlin
 
 ## Features
 
-- Register, sign in, and manage account settings, including changing your password.
-- Recover account access through Forgot Password using a secure, expiring link.
-- Add, edit, and delete purchases and update their statuses.
-- Save reusable store return policies and calculate deadlines from the purchase date and the selected policy.
-- View active purchases, upcoming deadlines, and returns and refunds in progress on the Dashboard.
-- Review expired active purchases along with kept and refunded purchases in History.
-- Opt into deadline reminder emails, verify the registered email address, and choose how far in advance to be reminded.
+- Register, sign in, sign out, and change your password. Recover access through Forgot Password using an expiring email link when recovery is enabled.
+- Permanently delete your account from **Account Settings → Account security** by confirming with your current password.
+- Add, edit, and delete purchases, and update their return and refund statuses from the editor or purchase cards.
+- Create reusable store policies from Store Policies or while adding or editing a purchase. The purchase editor keeps your entered details and selects the new policy. Each purchase deadline is calculated from its purchase date and selected policy. Edit saved policies and delete policies that are unused.
+- View active purchases, urgent deadlines, and returns and refunds in progress on the Dashboard. History shows kept and refunded purchases and active purchases whose deadlines have passed. Search purchases and policies, and filter History by status.
+- Set your time zone and reminder lead time. Verify your registered email address and opt in to deadline reminders.
+- Use sample purchases and the guided Dashboard tour to learn the workflow. Replay the tour from Account Settings.
 
 ## Tech Stack
 
@@ -73,25 +73,34 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ## Tests
 
-From the repository root, prepare the test database and run RSpec, Minitest, and Cucumber.
+From the repository root, prepare the separate test database and run RSpec, Cucumber, and Rails Minitest. RSpec writes line and branch coverage to `coverage/index.html`.
 
 ```bash
-RAILS_ENV=test bin/rails db:prepare
+RAILS_ENV=test bin/rails db:test:prepare
 bundle exec rspec
-bin/rails test
 bundle exec cucumber
+bin/rails test
 ```
 
-For the optional browser and JavaScript tests, install Chrome and Node.js, respectively.
+Install Chrome for the headless system tests and Node.js for the JavaScript tests. Set `CHROME_BIN` if Chrome is installed in a nonstandard location.
 
 ```bash
 bin/rails test:system
 node --test test/javascript/*_test.mjs
 ```
 
+CI also runs RuboCop and security scans.
+
+```bash
+RUBOCOP_CACHE_ROOT=tmp/rubocop bin/rubocop
+bin/brakeman --no-pager
+bin/bundler-audit check --update
+bin/importmap audit
+```
+
 ## Email Features
 
-ReturnClock uses Action Mailer and Solid Queue for automated return-deadline reminders and password recovery. Users can opt into reminders, verify their email addresses, and choose how far in advance to receive notifications.
+Development and test use Action Mailer’s in-memory `:test` delivery method. Production uses Solid Queue for password recovery, reminder verification, and the hourly deadline reminder job. Live delivery depends on the environment’s mail configuration and feature settings. Deadline reminders require both consent and verification and exclude onboarding sample purchases.
 
 ## References / Acknowledgments
 

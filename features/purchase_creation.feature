@@ -3,7 +3,7 @@ Feature: Record a first purchase
   I want to save a store's return policy and a purchase
   So that I can see my return deadline on the Dashboard
 
-  Scenario: Create my first store policy and purchase through the website
+  Scenario: Create my first policy and purchase when another tab finishes loading
     Given an account exists for "shopper@example.com" with password "Password1!"
     And I visit the landing page
     When I follow "Sign In"
@@ -13,7 +13,7 @@ Feature: Record a first purchase
     When I fill in "Item Name" with "Textbook"
     And I fill in "Price" with "49.99"
     And I fill in "Purchase Date" with "2026-11-09"
-    And I press "Create Store Policy"
+    And I open the policy form while the Dashboard finishes loading in another tab
     And I create a store policy named "Campus Store" with a 30-day return window
     Then the store policy "Campus Store — 30 days" should be selected
     And the purchase status "Active" should be selected

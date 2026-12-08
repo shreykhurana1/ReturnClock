@@ -21,7 +21,7 @@
     </div>
     <div class="rc-form-field">
       <%= form.label :window_days, "Return Window (days)", class: "form-label" %>
-      <%= form.number_field :window_days, min: 1, step: 1, required: true, class: "form-control", placeholder: "30",
+      <%= form.number_field :window_days, min: 1, max: StorePolicy::MAX_WINDOW_DAYS, step: 1, required: true, class: "form-control", placeholder: "30",
             aria: @store_policy.errors[:window_days].any? ? { invalid: true, describedby: "store-policy-window-errors" } : {} %>
       <p class="rc-form-helper">Enter the number of days allowed for returns.</p>
       <% if @store_policy.errors[:window_days].any? %>

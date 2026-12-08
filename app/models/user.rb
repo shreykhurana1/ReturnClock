@@ -1,6 +1,7 @@
 class User < ApplicationRecord
   has_secure_password
   has_many :sessions, dependent: :destroy
+  # Purchases must be removed before their store policies can be destroyed.
   has_many :purchases, dependent: :destroy
   has_many :store_policies, dependent: :destroy
 

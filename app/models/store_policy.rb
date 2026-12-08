@@ -1,4 +1,6 @@
 class StorePolicy < ApplicationRecord
+  MAX_WINDOW_DAYS = (2**31) - 1
+
   belongs_to :user
   has_many :purchases, dependent: :restrict_with_error
 
@@ -11,7 +13,8 @@ class StorePolicy < ApplicationRecord
             presence: true,
             numericality: {
               only_integer: true,
-              greater_than: 0
+              greater_than: 0,
+              less_than_or_equal_to: MAX_WINDOW_DAYS
             }
 
   validate :owner_cannot_change_with_purchases, on: :update

@@ -81,3 +81,22 @@ Feature: Maintain my store return policies
     Then the store policy "Zara — 60 days" should be selected
     When I save the purchase as "Coat" costing "80.00" bought 0 days ago using "Zara — 30 days"
     Then purchase "Coat" should have a deadline 30 days from today
+
+  Scenario: Cancel or confirm deletion of an unused policy
+    Given an account exists for "shopper@example.com" with password "Password1!"
+    And the account "shopper@example.com" has a policy named "Book Shop" with a 14-day return window
+    And the account "shopper@example.com" has a purchase named "Textbook" from "Campus Store" with a 30-day return window
+    And I visit the landing page
+    When I follow "Sign In"
+    And I sign in with email "shopper@example.com" and password "Password1!"
+    And I follow "Store Policies"
+    And I ask to delete the policy for "Book Shop"
+    Then I should see the "Delete Store Policy" heading
+    And I should see "Book Shop — 14 days" in the main content
+    When I follow "Cancel"
+    Then the "Book Shop" card should show "14 days"
+    When I ask to delete the policy for "Book Shop"
+    And I press "Delete Store Policy"
+    Then I should see "Store policy deleted." in the main content
+    And I should not see "Book Shop" in the main content
+    And the "Campus Store" policy should explain why deletion is disabled

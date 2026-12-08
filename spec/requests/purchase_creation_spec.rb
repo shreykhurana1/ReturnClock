@@ -135,6 +135,21 @@ RSpec.describe "Purchase and store policy creation", type: :request do
       expect(user.purchases.sole.price).to eq(0)
     end
 
+    it "returns a price error instead of overflowing the database column" do
+      [ "99999999.995", "100000000.00" ].each do |price|
+        expect do
+          post purchases_path, params: { purchase: attributes.merge(price: price) }
+        end.not_to change(user.purchases, :count)
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.parsed_body.at_css("#rc-price-errors")).to be_present
+      end
+
+      expect do
+        post purchases_path, params: { purchase: attributes.merge(price: "99999999.99") }
+      end.to change(user.purchases, :count).by(1)
+      expect(user.purchases.sole.price).to eq(BigDecimal("99999999.99"))
+    end
+
     it "ignores submitted owner and deadline while accepting an allowed status" do
       other_user
       expect do

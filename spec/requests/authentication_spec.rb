@@ -61,6 +61,22 @@ RSpec.describe "Authentication", type: :request do
       expect(cookie_header).to match(/samesite=lax/i)
     end
 
+    it "does not start a session if the account is deleted after the password is checked" do
+      email = user.email_address
+      allow(User).to receive(:authenticate_by).and_wrap_original do |authenticate, **credentials|
+        verified = authenticate.call(**credentials)
+        # Keep the sign-in request's already-loaded instance while a deletion removes its row.
+        User.find(verified.id).destroy!
+        verified
+      end
+
+      expect { post session_path, params: { email_address: email, password: password } }.not_to change(Session, :count)
+      expect(response).to redirect_to(new_session_path)
+      expect(cookies[:session_id]).to be_blank
+      follow_redirect!
+      expect(response.body).to include("Try another email address or password.")
+    end
+
     [
       { email_address: "student@example.com", password: "Wrong1!" },
       { email_address: "unknown@example.com", password: "Password1!" },

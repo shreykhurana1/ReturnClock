@@ -20,6 +20,41 @@ RSpec.describe "Purchase details during store policy creation", type: :request d
     expect(html.at_css("select[name='purchase[status]'] option[selected]")["value"]).to eq(attributes.fetch(:status))
   end
 
+  it "creates a policy on the first submission after a late browser session response" do
+    [ PurchasesController, StorePoliciesController, DashboardController ].each do |controller|
+      allow_any_instance_of(controller).to receive(:allow_forgery_protection).and_return(true)
+    end
+    get new_purchase_path
+    button = response.parsed_body.at_css("button[formaction='#{from_purchase_store_policies_path}']")
+    session_cookie = Rails.application.config.session_options.fetch(:key)
+    background = open_session
+    background.cookies[:session_id] = cookies[:session_id]
+    background.cookies[session_cookie] = cookies[session_cookie]
+
+    post from_purchase_store_policies_path, params: { purchase: details, authenticity_token: button["value"] }
+    expect(response).to have_http_status(:ok)
+    form = response.parsed_body.at_css("form[action='#{store_policies_path}']")
+
+    # Model a navigation started before the handoff whose Set-Cookie arrives after it.
+    background.get dashboard_path
+    expect(background.response.headers["Set-Cookie"]).to include(session_cookie)
+    cookies[session_cookie] = background.cookies[session_cookie]
+
+    expect do
+      post form["action"], params: { origin: "purchase", draft: form.at_css("input[name='draft']")["value"],
+        authenticity_token: form.at_css("input[name='authenticity_token']")["value"],
+        store_policy: { store_name: "First Store", window_days: 14 } }
+    end.to change(user.store_policies, :count).by(1)
+    follow_redirect!
+    expect_details
+    policy = user.store_policies.sole
+    expect(response.parsed_body.at_css("select[name='purchase[store_policy_id]'] option[selected]")["value"]).to eq(policy.id.to_s)
+    token = response.parsed_body.at_css("form[action='#{purchases_path}'] input[name='authenticity_token']")["value"]
+    expect do
+      post purchases_path, params: { purchase: details.merge(store_policy_id: policy.id), authenticity_token: token }
+    end.to change(user.purchases, :count).by(1)
+  end
+
   it "preserves a draft through rejected policy inputs, then selects the newly owned policy" do
     previous_policy = user.store_policies.create!(store_name: "Previous store", window_days: 30)
     token = nil

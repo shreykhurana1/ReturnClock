@@ -56,6 +56,12 @@ When("I change policy {string} to a {int}-day return window") do |name, days|
   click_button "Save Store Policy"
 end
 
+When("I ask to delete the policy for {string}") do |name|
+  within(find(".rc-policy-card h2", exact_text: name).ancestor(".rc-policy-card")) do
+    click_link "Delete", exact: true
+  end
+end
+
 Then("the {string} policy should explain why deletion is disabled") do |name|
   within(find(".purchase-card", text: name, exact_text: false)) do
     expect(find(".rc-policy-delete-reason").text).to eq("In use by purchases; cannot be deleted.")
