@@ -6,7 +6,7 @@ const DAY = 86400000
 const NO_DAYS_LEFT = ["keeping", "shipped_back", "refund_pending", "refunded"]
 
 export default class extends Controller {
-  static targets = ["itemName", "price", "purchaseDate", "policy", "status", "store", "savedPrice", "returnBy", "daysLeft", "daysLeftLabel", "error"]
+  static targets = ["itemName", "price", "purchaseDate", "policy", "status", "store", "savedItemName", "savedPrice", "returnBy", "daysLeft", "daysLeftLabel", "error", "purchaseSummary", "policySummary", "statusSummary"]
   static values = { today: String, timeZone: String, savedDate: String, savedPolicy: String, savedReturnBy: String }
 
   connect() {
@@ -25,9 +25,29 @@ export default class extends Controller {
   render() {
     const price = this.priceResult()
     this.renderErrors(price)
+    const selectedNames = this.selectedItemNames()
+    this.savedItemNameTarget.textContent = selectedNames
+      ? selectedNames.join("\n")
+      : (this.itemNameTarget.value.trim() || "Enter an item name")
     this.savedPriceTarget.textContent = price.error ? "Fix the price to save" : this.currency(price.amount)
     this.renderStore()
     this.renderDeadline()
+    this.renderSummaries()
+  }
+
+  selectedItemNames() {
+    const raw = this.element?.dataset?.rcSelectedItems
+    if (!raw) return null
+    try {
+      const names = JSON.parse(raw)
+      if (!Array.isArray(names) || names.length <= 1) return null
+      if (!names.every(name => typeof name === "string" && name.trim())) return null
+      const expected = names.join("; ").slice(0, 255)
+      if (this.itemNameTarget.value.trim() !== expected) return null
+      return names
+    } catch (_) {
+      return null
+    }
   }
 
   renderErrors(price) {
@@ -82,6 +102,54 @@ export default class extends Controller {
     if (input.validity.rangeOverflow) return { error: "Price must be at most $99,999,999.99" }
     if (input.validity.stepMismatch) return { error: "Price must have at most two decimal places" }
     return { amount }
+  }
+
+  renderSummaryText(target, text, { multiline = false } = {}) {
+    target.textContent = text
+    target.title = text
+    target.classList?.toggle?.("is-multiline", Boolean(multiline))
+  }
+
+  renderSummaries() {
+    if (this.hasPurchaseSummaryTarget) {
+      const parts = []
+      const names = this.selectedItemNames()
+      const price = this.priceResult()
+      const meta = []
+      if (price.error) meta.push("Fix price")
+      else if (this.priceTarget.value.trim() !== "") meta.push(this.currency(price.amount))
+      if (this.purchaseDateTarget.value) meta.push(this.shortDate(this.purchaseDateTarget.value))
+      if (names) {
+        const text = [ names.join("\n"), meta.join(" · ") ].filter(Boolean).join("\n")
+        this.renderSummaryText(this.purchaseSummaryTarget, text, { multiline: true })
+      } else {
+        const item = this.itemNameTarget.value.trim()
+        if (item) parts.push(item)
+        parts.push(...meta)
+        this.renderSummaryText(this.purchaseSummaryTarget, parts.length ? parts.join(" · ") : "Not set")
+      }
+    }
+    if (this.hasPolicySummaryTarget) {
+      const option = this.hasPolicyTarget ? this.policyTarget.selectedOptions?.[0] : null
+      const label = this.hasPolicyTarget && this.policyTarget.value ? option?.textContent?.trim() : ""
+      this.renderSummaryText(this.policySummaryTarget, label || "Not selected")
+    }
+    if (this.hasStatusSummaryTarget) {
+      const select = this.statusTarget
+      const option = select.selectedOptions?.[0]
+      const label = select.value ? (option?.textContent?.trim() || select.value) : ""
+      this.renderSummaryText(this.statusSummaryTarget, label || "Not set")
+    }
+  }
+
+  shortDate(value) {
+    try {
+      const ms = this.parseDate(value)
+      if (!Number.isFinite(new Date(ms).getTime())) return value
+      return new Intl.DateTimeFormat(document.documentElement.lang || "en", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(ms)
+    } catch (_) {
+      return value
+    }
   }
 
   renderStore() {

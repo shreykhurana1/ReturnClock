@@ -396,6 +396,26 @@ body.rc-body { margin:0; background:var(--rc-bg); color:var(--rc-dark); font-fam
 [hidden]{display:none!important}
 @media(max-width:720px){.rc-field-grid{grid-template-columns:1fr;gap:14px}.rc-field-wide{grid-column:auto}.rc-form-panel{padding:18px}.rc-form-footer{justify-content:stretch}.rc-form-footer .rc-btn{flex:1;text-align:center}.rc-card-more-panel{right:-10px;min-width:208px}}
 @media(prefers-reduced-motion:reduce){.rc-policy-tab,.rc-form-panel{transition:none!important}}
+/* Collapsible purchase form sections (auto-collapsed after importing order details). */
+.rc-body details.rc-purchase-section {padding:0!important;overflow:hidden}
+.rc-body details.rc-purchase-section > summary.rc-form-panel-head {margin:0;padding:25px;cursor:pointer;list-style:none;align-items:center;outline:none}
+.rc-body details.rc-purchase-section > summary.rc-form-panel-head::-webkit-details-marker {display:none}
+.rc-body details.rc-purchase-section > summary.rc-form-panel-head::after {content:"";flex:none;margin-left:auto;width:9px;height:9px;border-right:2px solid #7b8190;border-bottom:2px solid #7b8190;transform:rotate(45deg);transition:transform .15s ease;align-self:center}
+.rc-body details.rc-purchase-section[open] > summary.rc-form-panel-head::after {transform:rotate(225deg)}
+.rc-body details.rc-purchase-section > summary.rc-form-panel-head:focus-visible {outline:2px solid #ff681c;outline-offset:-4px;border-radius:10px}
+.rc-body details.rc-purchase-section > summary.rc-form-panel-head > div {min-width:0;flex:1 1 auto}
+.rc-body details.rc-purchase-section > .rc-form-panel-body {padding:0 25px 25px}
+.rc-body details.rc-purchase-section .rc-purchase-section-summary {display:none;margin:0;font-size:13px;font-weight:650;line-height:1.45;color:#4b5b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.rc-body details.rc-purchase-section .rc-purchase-section-summary.is-multiline {white-space:pre-line;overflow:visible;text-overflow:clip}
+.rc-body details.rc-purchase-section:not([open]) .rc-purchase-section-summary {display:block}
+.rc-body details.rc-purchase-section:not([open]) .rc-form-panel-head .rc-form-panel-hint {display:none}
+@media(max-width:720px){
+  .rc-body details.rc-purchase-section > summary.rc-form-panel-head {padding:18px}
+  .rc-body details.rc-purchase-section > .rc-form-panel-body {padding:0 18px 18px}
+}
+@media(prefers-reduced-motion:reduce){
+  .rc-body details.rc-purchase-section > summary.rc-form-panel-head::after {transition:none!important}
+}
 
 /* =============================================================
    ReturnClock · Project Proposal visual identity
@@ -806,6 +826,7 @@ button.rc-card-link {border:0;background:none;padding:0;font-family:inherit;curs
 .rc-save-summary-list dt,.rc-save-summary-list dd{margin:0;font-size:14px;line-height:1.5}
 .rc-save-summary-list dt{color:#748298;font-weight:500}
 .rc-save-summary-list dd{color:#17284b;font-weight:550;overflow-wrap:anywhere}
+.rc-body .rc-save-summary-list dd[data-rc-purchase-feedback-target="savedItemName"]{white-space:pre-line}
 
 .rc-deadline-alerts .rc-setting-head p,
 .rc-deadline-help,
@@ -1164,4 +1185,64 @@ button.rc-card-link {border:0;background:none;padding:0;font-family:inherit;curs
   .rc-body .rc-tour-panel {max-height:38vh;padding:8px 12px}
   .rc-body .rc-tour-panel h2 {font-size:16px;margin-bottom:4px}
   .rc-body .rc-tour-panel p {margin-bottom:4px}
+}
+
+/* Paste order email helper (frontend-only review panel). */
+.rc-body .rc-email-import {padding:0!important;overflow:hidden;border:1px solid #f0e0d0!important;background:#fffaf4!important}
+.rc-email-import-header {padding:16px 20px}
+.rc-email-import-summary-text {display:grid;gap:2px;min-width:0}
+.rc-email-import-header .rc-kicker {display:block;font-size:11px}
+.rc-email-import-title {display:block;font-size:16px;font-weight:700;color:#0c2046}
+.rc-email-import-body {display:grid;gap:14px;padding:16px 20px 20px;border-top:1px solid #f0e4d9}
+.rc-body .rc-email-import-text {min-height:148px;resize:vertical;font-size:14px;line-height:1.5}
+.rc-email-import-actions {display:flex;flex-wrap:wrap;gap:8px}
+.rc-email-import-extract {display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.rc-email-import-spinner {display:none;width:12px;height:12px;flex:none;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;animation:rc-email-import-spin .7s linear infinite}
+.rc-email-import-extract[aria-busy="true"] {cursor:progress;opacity:.86}
+.rc-email-import-extract[aria-busy="true"] .rc-email-import-spinner {display:inline-block}
+@keyframes rc-email-import-spin {to {transform:rotate(360deg)}}
+.rc-email-import-status {margin:0}
+.rc-email-import-status:empty {display:none}
+.rc-email-import-review {display:grid;gap:14px;padding:14px;border:1px solid #eeddd0;border-radius:9px;background:#fffdfb}
+.rc-email-import-review-title {margin:0;font-size:16px;color:#182433}
+.rc-email-import-summary-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px;margin:0}
+.rc-email-import-summary-list div {min-width:0}
+.rc-email-import-summary-list dt {margin-bottom:2px;font-size:12px;color:#7c6c62}
+.rc-email-import-summary-list dd {margin:0;font-size:14px;font-weight:600;color:#17284b;overflow-wrap:anywhere}
+.rc-email-import-label {margin:0 0 6px;font-size:13px;font-weight:750;color:#354358}
+.rc-email-import-items,.rc-email-import-policy-candidates {display:grid;gap:6px}
+.rc-email-import-item,.rc-email-import-policy-choice {padding:8px 10px;border:1px solid #e3d3c4;border-radius:7px;background:#fffaf5;color:#3f332b;font:inherit;font-size:13px;line-height:1.45;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.rc-email-import-item {display:flex;align-items:flex-start;gap:8px}
+.rc-email-import-item-indicator {flex:none;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;margin-top:1px;border:1.5px solid #b9a99a;border-radius:50%;background:#fff;box-sizing:border-box;transition:border-color .12s ease,box-shadow .12s ease}
+.rc-email-import-item[aria-pressed="true"] .rc-email-import-item-indicator {border-color:#c55a17;box-shadow:inset 0 0 0 3px #fff0df}
+.rc-email-import-item[aria-pressed="true"] .rc-email-import-item-indicator::after {content:"";width:8px;height:8px;border-radius:50%;background:#c55a17}
+.rc-email-import-item-text {min-width:0;overflow-wrap:anywhere}
+.rc-email-import-item:hover,.rc-email-import-policy-choice:hover {border-color:#ffab6e;background:#fff1e3}
+.rc-email-import-item[aria-pressed="true"],.rc-email-import-policy-choice[aria-pressed="true"] {border-color:#c55a17;background:#fff0df;box-shadow:0 0 0 2px rgba(255,103,26,.14)}
+.rc-email-import-warnings {display:grid;gap:4px;margin:0;padding:10px 12px 10px 28px;border:1px solid #f2c9a5;border-radius:8px;background:#fff4e5;color:#864614;font-size:13px;line-height:1.55}
+.rc-body .rc-email-import-toast {position:fixed;left:50%;top:22px;z-index:120;max-width:min(480px,calc(100vw - 32px));padding:10px 18px;border-radius:999px;background:#17284b;color:#fff;font-size:14px;font-weight:650;line-height:1.45;text-align:center;box-shadow:0 12px 30px rgba(12,32,70,.28);pointer-events:none;transform:translateX(-50%);animation:rc-email-import-toast-in .16s ease-out;transition:opacity .15s ease}
+.rc-body .rc-email-import-toast.is-leaving {opacity:0}
+.rc-email-import-highlight {animation:rc-email-import-highlight 1.5s ease-out;position:relative;z-index:1}
+.rc-email-import-highlight.rc-email-import-highlight-summary {animation:rc-email-import-highlight-summary 5s ease-out}
+@keyframes rc-email-import-highlight-summary {
+  0% {box-shadow:0 0 0 0 rgba(255,103,26,.6)}
+  8% {box-shadow:0 0 0 6px rgba(255,103,26,.35)}
+  90% {box-shadow:0 0 0 6px rgba(255,103,26,.35)}
+  100% {box-shadow:0 0 0 0 rgba(255,103,26,0)}
+}
+@keyframes rc-email-import-toast-in {from {opacity:0;transform:translate(-50%,-8px)} to {opacity:1;transform:translate(-50%,0)}}
+@keyframes rc-email-import-highlight {
+  0% {box-shadow:0 0 0 0 rgba(255,103,26,.6)}
+  55% {box-shadow:0 0 0 8px rgba(255,103,26,0)}
+  100% {box-shadow:0 0 0 0 rgba(255,103,26,0)}
+}
+@media (max-width:560px) {
+  .rc-email-import-header {padding:14px 16px}
+  .rc-email-import-body {padding:14px 16px 16px}
+  .rc-email-import-summary-list {grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce) {
+  .rc-email-import-highlight,.rc-body .rc-email-import-toast {animation:none!important}
+  .rc-email-import-spinner {animation:none!important}
+  .rc-email-import-highlight {outline:3px solid rgba(255,103,26,.6);outline-offset:2px}
 }
