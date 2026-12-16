@@ -1,0 +1,198 @@
+<%# Built-in store policy templates are frontend suggestions, not shared database records. %>
+<% store_templates = [
+  {
+    name: "Amazon", icon: "amazon",
+    note: "Most Amazon-sold items use 30 days from delivery. Third-party sellers, holiday rules, and category exceptions may differ.",
+    variants: [
+      { id: "amazon-standard", label: "Default", store_name: "Amazon", days: 30, note: "Most items sold by Amazon.com: 30 days from delivery. Apple-brand, mattress, Renewed, Baby, Haul, digital, registry, third-party seller, and holiday exceptions may differ." }
+    ]
+  },
+  {
+    name: "Walmart", icon: "walmart",
+    note: "Most Walmart items use 90 days. Electronics, phones, and Marketplace items have shorter windows.",
+    variants: [
+      { id: "walmart-standard", label: "Default", store_name: "Walmart", days: 90, note: "Most items sold by Walmart: 90 days from purchase or receipt. Electronics, wireless phones, and Marketplace items may have shorter windows." }
+    ]
+  },
+  {
+    name: "Target", icon: "target",
+    note: "Most Target items use 90 days. Electronics, Apple/Beats, phones, and Target Plus items have shorter windows.",
+    variants: [
+      { id: "target-standard", label: "Default", store_name: "Target", days: 90, note: "Most unopened items sold by Target: 90 days. Electronics, Apple/Beats, mobile phones, and Target Plus items may have shorter windows." }
+    ]
+  },
+  {
+    name: "Best Buy", icon: "bestbuy",
+    note: "Most Best Buy products use 15 days. Members and activatable devices may differ.",
+    variants: [
+      { id: "bestbuy-standard", label: "Default", store_name: "Best Buy", days: 15, note: "Most products purchased from Best Buy: 15 days from the day you receive the product. My Best Buy Plus/Total members may have 60 days; activatable devices may have 14 days." }
+    ]
+  },
+  {
+    name: "Costco", icon: "costco",
+    note: "Electronics and major appliances use 90 days. Most other merchandise has no fixed deadline.",
+    variants: [
+      { id: "costco-standard", label: "Default", store_name: "Costco", days: 90, note: "Televisions, projectors, major appliances, computers, tablets, cameras, drones, wearables, and phones: 90 days from receipt. Most other items have no fixed return window." }
+    ]
+  },
+  {
+    name: "The Home Depot", icon: "homedepot",
+    note: "Most Home Depot merchandise uses 90 days. Electronics, furniture, and some appliances may have shorter terms.",
+    variants: [
+      { id: "homedepot-standard", label: "Default", store_name: "Home Depot", days: 90, note: "Most merchandise with proof of purchase: 90 days. Electronics, furniture, and some outdoor items may have 30 days; major appliances may have 48-hour terms." }
+    ]
+  },
+  {
+    name: "Lowe's", icon: "lowes",
+    note: "Most Lowe's merchandise uses 90 days. Electronics, paint, and some appliances may have shorter terms.",
+    variants: [
+      { id: "lowes-standard", label: "Default", store_name: "Lowe's", days: 90, note: "Most new, unused merchandise with proof of purchase: 90 days. Electronics, paint, water heaters, and outdoor power equipment may have 30 days; major appliances may have 48-hour terms." }
+    ]
+  },
+  {
+    name: "Nike", icon: "nike",
+    note: "Most Nike purchases can be returned within 60 days with proof of purchase.",
+    variants: [
+      { id: "nike-standard", label: "Default", store_name: "Nike", days: 60, note: "Most purchases can be returned or exchanged within 60 days of delivery or store purchase. Clearance-store purchases are final sale." }
+    ]
+  },
+  {
+    name: "Apple", icon: "apple",
+    note: "Items bought directly from Apple can be returned within 14 days.",
+    variants: [
+      { id: "apple-standard", label: "Default", store_name: "Apple", days: 14, note: "Items purchased directly from Apple: 14 days from the date you receive the product, in original condition with all parts and packaging." }
+    ]
+  },
+  {
+    name: "IKEA", icon: "ikea",
+    note: "New and unopened IKEA products use 365 days. Opened items and mattresses may have different terms.",
+    variants: [
+      { id: "ikea-standard", label: "Default", store_name: "IKEA", days: 365, note: "New and unopened products with proof of purchase: 365 days. Opened or assembled products may have 180 days; mattresses are exchange-only within 90 days." }
+    ]
+  },
+  {
+    name: "Sephora", icon: "sephora",
+    note: "Most new or gently used Sephora products use 30 days with proof of purchase.",
+    variants: [
+      { id: "sephora-standard", label: "Default", store_name: "Sephora", days: 30, note: "Most new or gently used products with proof of purchase: 30 days. Holiday or marketplace purchases may have different terms." }
+    ]
+  },
+  {
+    name: "Zara", icon: "zara",
+    note: "Zara orders use 30 days from shipment or purchase with original condition and labels.",
+    variants: [
+      { id: "zara-standard", label: "Default", store_name: "Zara", days: 30, note: "Online purchases: 30 days from the shipment date. In-store purchases: 30 days from the purchase date. Items must be in original condition with labels." }
+    ]
+  },
+  {
+    name: "Wayfair", icon: "wayfair",
+    note: "Most Wayfair items use 30 days from delivery. Large appliances may have 48-hour terms.",
+    variants: [
+      { id: "wayfair-standard", label: "Default", store_name: "Wayfair", days: 30, note: "Most items in original, undamaged condition: 30 days from delivery. Large appliances generally must be returned within 48 hours if uninstalled." }
+    ]
+  }
+].freeze %>
+<% total_templates = store_templates.sum { |store| store[:variants].size } %>
+
+<% if local_assigns[:cards] %>
+  <% existing_policies = local_assigns.fetch(:existing_policies, []) %>
+  <% normalize_store = ->(value) { value.to_s.downcase.gsub(/[^a-z0-9]+/, " ").strip.sub(/\Athe /, "") } %>
+  <% existing_exact = existing_policies.map { |name, days| [ normalize_store.call(name), days.to_i ] } %>
+  <% existing_bases = existing_policies.map { |name, days| [ normalize_store.call(name.to_s.split(/(?:—|–|\s-\s)/).first), days.to_i ] } %>
+  <% store_templates.each do |store| %>
+    <% template_base = normalize_store.call(store[:name]) %>
+    <% store[:variants].each do |variant| %>
+      <% next if existing_exact.include?([ normalize_store.call(variant[:store_name]), variant[:days].to_i ]) || existing_bases.include?([ template_base, variant[:days].to_i ]) %>
+      <article class="card rc-template-card"
+               data-rc-policy-template-target="card"
+               data-rc-purchase-filter-target="card"
+               data-template-id="<%= variant[:id] %>"
+               data-store-name="<%= variant[:store_name] %>"
+               data-window-days="<%= variant[:days] %>"
+               data-search-text="<%= [store[:name], store[:note], variant[:label], variant[:store_name], variant[:days], variant[:note]].join(" ").downcase %>">
+        <div class="rc-template-card-header">
+          <h2><%= variant[:store_name] %></h2>
+        </div>
+        <p class="rc-template-window">
+          <span>Return window</span>
+          <strong><%= pluralize(variant[:days], "day") %></strong>
+        </p>
+        <div class="rc-template-actions">
+          <button type="button" class="rc-btn rc-btn-outline"
+                  data-action="rc-policy-template#editTemplate"
+                  aria-label="Edit <%= variant[:store_name] %> — <%= pluralize(variant[:days], "day") %>">Edit</button>
+          <button type="button" class="rc-btn rc-btn-outline rc-btn-danger"
+                  data-action="rc-policy-template#deleteTemplate"
+                  aria-label="Delete <%= variant[:store_name] %> — <%= pluralize(variant[:days], "day") %>">Delete</button>
+        </div>
+      </article>
+    <% end %>
+  <% end %>
+<% else %>
+<section class="rc-template-panel" aria-labelledby="rc-template-heading"
+         data-rc-policy-template-target="catalog">
+  <div class="rc-template-head">
+    <div>
+      <span class="rc-kicker">BUILT-IN TEMPLATES</span>
+      <h2 id="rc-template-heading">Start from a store template</h2>
+      <p>Pick a built-in return policy template to fill the form. You can change the name or days before saving to make a private override for your account.</p>
+    </div>
+    <p class="rc-template-count" data-rc-policy-template-target="count" aria-live="polite"><%= store_templates.size %> stores · <%= total_templates %> templates</p>
+  </div>
+
+  <div class="rc-template-search">
+    <label for="rc-template-search" class="form-label">Search store templates</label>
+    <input type="search" id="rc-template-search" class="form-control" placeholder="Store, condition, or days (e.g. Apple, 15)"
+           autocomplete="off" data-rc-policy-template-target="search"
+           data-action="input->rc-policy-template#filter keydown->rc-policy-template#handleSearchKeydown">
+  </div>
+
+  <div class="rc-template-grid">
+    <% store_templates.each do |store| %>
+      <article class="rc-template-store" data-rc-policy-template-target="store"
+               data-search-text="<%= [store[:name], store[:note], *store[:variants].flat_map { |variant| [variant[:label], variant[:store_name], variant[:days], variant[:note]] }].join(" ").downcase %>">
+        <div class="rc-template-store-head">
+          <span class="rc-template-icon" aria-hidden="true">
+            <%= image_tag "store_icons/#{store[:icon]}.svg", alt: "", width: 28, height: 28, loading: "lazy" %>
+          </span>
+          <div class="rc-template-store-title">
+            <h3><%= store[:name] %></h3>
+            <p><%= store[:note] %></p>
+          </div>
+        </div>
+        <div class="rc-template-variants" role="group" aria-label="<%= store[:name] %> policy templates">
+          <% store[:variants].each do |variant| %>
+            <button type="button" class="rc-template-variant" aria-pressed="false"
+                    data-action="rc-policy-template#select"
+                    data-rc-policy-template-target="variant"
+                    data-template-id="<%= variant[:id] %>"
+                    data-store-name="<%= variant[:store_name] %>"
+                    data-window-days="<%= variant[:days] %>"
+                    data-template-note="<%= variant[:note] %>"
+                    data-template-label="<%= store[:name] %> — <%= variant[:label] %> (<%= pluralize(variant[:days], "day") %>)">
+              <span class="rc-template-variant-main">
+                <span class="rc-template-variant-label"><%= variant[:label] %></span>
+                <span class="rc-template-variant-days"><%= pluralize(variant[:days], "day") %></span>
+              </span>
+              <span class="rc-template-existing-badge" hidden>Already in your policies</span>
+            </button>
+          <% end %>
+        </div>
+      </article>
+    <% end %>
+  </div>
+
+  <p class="rc-form-helper rc-template-empty" data-rc-policy-template-target="empty" role="status" hidden>No store templates match your search.</p>
+
+  <div class="rc-template-selection-bar">
+    <p class="rc-template-status" role="status" aria-live="polite" data-rc-policy-template-target="status">Choose a template to fill Store Name and Return Window, or enter your own values.</p>
+    <button type="button" class="rc-btn rc-btn-outline rc-btn-small" data-rc-policy-template-target="reset"
+            data-action="rc-policy-template#reset" hidden>Reset to template value</button>
+  </div>
+  <p class="rc-form-helper rc-template-note" data-rc-policy-template-target="note" hidden></p>
+  <p class="rc-form-helper rc-template-disclaimer">
+    <strong>Template only — confirm your order or receipt.</strong> Category, membership, third-party seller, and holiday rules may differ.
+    Saving a template creates a private copy in your account; editing the days makes your own override.
+  </p>
+</section>
+<% end %>

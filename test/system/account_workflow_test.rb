@@ -16,6 +16,7 @@ class AccountWorkflowTest < ApplicationSystemTestCase
     assert_text "Account created successfully!"
 
     user = User.find_by!(email_address: "direct-setup@example.com")
+    wait_for_builtin_policies(user)
     user.purchases.destroy_all
     user.store_policies.destroy_all
 

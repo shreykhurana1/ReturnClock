@@ -11,7 +11,8 @@
 
 <%# The live summary only reports what Save would store; nothing is saved until the form is submitted. %>
 <% form_data = preview ? { action: "submit->rc-purchase-preview#pending", turbo: false } : {
-  controller: "rc-purchase-feedback rc-unsaved-form",
+  controller: "rc-policy-picker rc-purchase-feedback rc-unsaved-form",
+  rc_policy_picker_create_url_value: store_policies_path,
   rc_unsaved_form_recovered_value: purchase.errors.any? || params[:draft].present?,
   rc_unsaved_form_origin_scope_value: Current.user.id,
   action: "input->rc-purchase-feedback#refresh change->rc-purchase-feedback#refresh focusout->rc-purchase-feedback#refresh rc:discard->rc-unsaved-form#discard turbo:submit-start->rc-unsaved-form#start turbo:before-fetch-response->rc-unsaved-form#beforeResponse turbo:submit-end->rc-unsaved-form#finish turbo:before-visit@document->rc-unsaved-form#beforeVisit beforeunload@window->rc-unsaved-form#beforeUnload input->rc-unsaved-form#updateStatus change->rc-unsaved-form#updateStatus submit->rc-unsaved-form#preventDuplicate click@document->rc-unsaved-form#beforeLink:capture pointerdown@document->rc-unsaved-form#resumeProtection:capture keydown@document->rc-unsaved-form#resumeProtection:capture turbo:fetch-request-error@document->rc-unsaved-form#navigationFailed turbo:before-fetch-request@document->rc-unsaved-form#departureRequest turbo:before-fetch-response@document->rc-unsaved-form#departureResponse turbo:load@document->rc-unsaved-form#departureRendered turbo:frame-load@document->rc-unsaved-form#departureRendered",
