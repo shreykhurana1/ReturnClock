@@ -39,10 +39,11 @@ class DashboardTourTest < ApplicationSystemTestCase
     assert_no_selector "main[inert], main [inert], header[inert]", visible: :all
 
     user = User.find_by!(email_address: "tour-empty@example.com")
+    wait_for_builtin_policies(user)
     assert_equal [ "Sample purchase", "Sample refunded purchase", "Sample kept purchase" ], user.purchases.order(:id).pluck(:item_name)
     assert_operator user.purchases.find_by!(item_name: "Sample purchase").days_left, :<=, 7
     assert_operator user.purchases.find_by!(item_name: "Sample purchase").days_left, :>=, 0
-    assert_equal [ "Sample Store" ], user.store_policies.pluck(:store_name)
+    assert_equal [ "Sample Store", "Amazon", "Walmart", "Target", "Best Buy", "Costco", "Home Depot", "Lowe's", "Nike", "Apple", "IKEA", "Sephora", "Zara", "Wayfair" ], user.store_policies.order(:id).pluck(:store_name)
 
     visit settings_path
     click_link "Replay dashboard tour"

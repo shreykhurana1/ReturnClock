@@ -32,7 +32,7 @@ function build({ values = {}, policies = true, status = "active", saved = {} } =
   Object.assign(controller, {
     itemNameTarget: field(values.item ?? ""), priceTarget: field(values.price ?? ""), purchaseDateTarget: field(values.date ?? ""),
     hasPolicyTarget: policies, policyTarget: policy, statusTarget: field(status),
-    storeTarget: { textContent: "" }, savedPriceTarget: { textContent: "" }, returnByTarget: { textContent: "" },
+    storeTarget: { textContent: "" }, savedItemNameTarget: { textContent: "" }, savedPriceTarget: { textContent: "" }, returnByTarget: { textContent: "" },
     daysLeftTarget: { textContent: "", hidden: false }, daysLeftLabelTarget: { hidden: false }, errorTargets: errors,
     todayValue: "2026-11-08", savedDateValue: saved.date ?? "", savedPolicyValue: saved.policy ?? "", savedReturnByValue: saved.returnBy ?? ""
   })
@@ -49,6 +49,58 @@ test("starts quiet: no errors before the shopper touches a field, and a blank pr
   assert.equal(controller.storeTarget.textContent, "Choose a store policy")
   assert.equal(controller.returnByTarget.textContent, "Choose a purchase date and store policy")
   assert.equal(controller.daysLeftTarget.textContent, "—")
+})
+
+test("renders compact summaries for collapsed purchase form sections", () => {
+  function classes() {
+    const set = new Set()
+    return {
+      toggle: (name, force) => { force ? set.add(name) : set.delete(name) },
+      contains: name => set.has(name)
+    }
+  }
+  const controller = build({ values: { item: "Milk", price: "10.86", date: "2026-12-16" }, status: "active" })
+  controller.policyTarget.value = "1"
+  controller.statusTarget.selectedOptions = [ { textContent: "Active" } ]
+  controller.element = { dataset: {} }
+  controller.hasPurchaseSummaryTarget = true
+  controller.purchaseSummaryTarget = { textContent: "", title: "", classList: classes() }
+  controller.hasPolicySummaryTarget = true
+  controller.policySummaryTarget = { textContent: "", title: "", classList: classes() }
+  controller.hasStatusSummaryTarget = true
+  controller.statusSummaryTarget = { textContent: "", title: "", classList: classes() }
+
+  controller.render()
+  assert.equal(controller.purchaseSummaryTarget.textContent, "Milk · $10.86 · Dec 16, 2026")
+  assert.equal(controller.purchaseSummaryTarget.title, "Milk · $10.86 · Dec 16, 2026")
+  assert.equal(controller.purchaseSummaryTarget.classList.contains("is-multiline"), false)
+  assert.equal(controller.savedItemNameTarget.textContent, "Milk")
+  assert.equal(controller.policySummaryTarget.textContent, controller.policyTarget.selectedOptions[0].textContent.trim())
+  assert.equal(controller.statusSummaryTarget.textContent, "Active")
+
+  controller.element.dataset.rcSelectedItems = JSON.stringify([ "Milk", "Eggs" ])
+  controller.itemNameTarget.value = "Milk; Eggs"
+  controller.priceTarget.value = "15.00"
+  controller.render()
+  assert.equal(controller.savedItemNameTarget.textContent, "Milk\nEggs")
+  assert.equal(controller.purchaseSummaryTarget.textContent, "Milk\nEggs\n$15.00 · Dec 16, 2026")
+  assert.equal(controller.purchaseSummaryTarget.classList.contains("is-multiline"), true)
+
+  controller.element.dataset.rcSelectedItems = JSON.stringify([ "Milk", "Eggs" ])
+  controller.itemNameTarget.value = "Milk; Eggs; manually edited"
+  controller.render()
+  assert.equal(controller.purchaseSummaryTarget.classList.contains("is-multiline"), false)
+  assert.equal(controller.purchaseSummaryTarget.textContent.includes("\n"), false)
+
+  controller.itemNameTarget.value = ""
+  controller.priceTarget.value = ""
+  controller.policyTarget.value = ""
+  controller.statusTarget.value = ""
+  controller.render()
+  assert.equal(controller.purchaseSummaryTarget.textContent, "Dec 16, 2026")
+  assert.equal(controller.savedItemNameTarget.textContent, "Enter an item name")
+  assert.equal(controller.policySummaryTarget.textContent, "Not selected")
+  assert.equal(controller.statusSummaryTarget.textContent, "Not set")
 })
 
 test("moving focus away from an unedited item name leaves validation quiet", () => {

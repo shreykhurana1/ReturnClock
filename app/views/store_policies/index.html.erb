@@ -1,5 +1,10 @@
-<% policies = @store_policies.to_a %>
-<main class="rc-page rc-store-policies" data-controller="rc-purchase-filter" data-rc-purchase-filter-scope-value="<%= Current.user.id %>" data-action="turbo:submit-start@document->rc-purchase-filter#remember turbo:submit-end@document->rc-purchase-filter#finish turbo:fetch-request-error@document->rc-purchase-filter#finish">
+<% policies = @store_policies.to_a %><main class="rc-page rc-store-policies" data-controller="rc-policy-template rc-purchase-filter"
+      data-rc-purchase-filter-scope-value="<%= Current.user.id %>"
+      data-rc-policy-template-user-value="<%= Current.user.id %>"
+      data-rc-policy-template-existing-value="<%= policies.map { |policy| [ policy.store_name, policy.window_days ] }.to_json %>"
+      data-rc-policy-template-create-url-value="<%= store_policies_path %>"
+      data-rc-policy-template-edit-url-template-value="<%= edit_store_policy_path("__ID__") %>"
+      data-action="turbo:submit-start@document->rc-purchase-filter#remember turbo:submit-end@document->rc-purchase-filter#finish turbo:fetch-request-error@document->rc-purchase-filter#finish">
   <div class="rc-page-heading">
     <div>
       <span class="rc-kicker">YOUR RETURN RULES</span>
@@ -14,16 +19,22 @@
 
   <%= render "shared/purchase_tour", auto_start: false if params[:tour] == "store_policies" %>
 
-  <% if policies.any? %>
-    <%= render "shared/list_search", label: "Search store policies", placeholder: "Store name" do %>
-      <span class="rc-small-count" data-rc-purchase-filter-target="count" aria-live="polite"><%= pluralize(policies.size, "saved policy") %></span>
-    <% end %>
+  <%= render "shared/list_search", label: "Search store policies", placeholder: "Store, template, or days" do %>
+    <span class="rc-small-count" data-rc-purchase-filter-target="count" aria-live="polite"><%= pluralize(policies.size, "saved policy") %> · built-in templates</span>
   <% end %>
 
-  <% if policies.any? %>
-    <section aria-label="Saved store return policies">
-      <div class="rc-policy-list">
-        <% policies.each do |store_policy| %>
+  <% if policies.empty? %>
+    <div class="card rc-empty">
+      <span class="rc-empty-icon" aria-hidden="true">?</span>
+      <h2>No store policies yet.</h2>
+      <p>Create your first store policy or start from a built-in template below.</p>
+      <%= link_to "Create your first store policy", new_store_policy_path, class: "rc-btn rc-btn-primary rc-empty-action", data: { turbo_frame: "purchase_editor" } %>
+    </div>
+  <% end %>
+
+  <section aria-label="Store policies and built-in templates">
+    <div class="rc-policy-list">
+      <% policies.each do |store_policy| %>
           <article class="purchase-card card rc-policy-card" data-rc-purchase-filter-target="card" data-search-text="<%= store_policy.store_name %>">
             <div class="rc-policy-card-header">
               <h2><%= store_policy.store_name %></h2>
@@ -74,16 +85,12 @@
               <% end %>
             </div>
           </article>
-        <% end %>
-      </div>
-    </section>
-    <p class="rc-empty-filter" data-rc-purchase-filter-target="empty" role="status" hidden>No store policies match your search.</p>
-  <% else %>
-    <div class="card rc-empty">
-      <span class="rc-empty-icon" aria-hidden="true">◷</span>
-      <h2>No store policies yet.</h2>
-      <p>Create your first store policy to start tracking return deadlines.</p>
-      <%= link_to "Create your first store policy", new_store_policy_path, class: "rc-btn rc-btn-primary rc-empty-action", data: { turbo_frame: "purchase_editor" } %>
+      <% end %>
+      <%= render "store_policies/template_catalog", cards: true, existing_policies: policies.map { |policy| [ policy.store_name, policy.window_days ] } %>
     </div>
-  <% end %>
+  </section>
+  <p class="rc-empty-filter" data-rc-purchase-filter-target="empty" role="status" hidden>No store policies or templates match your search.</p>
+  <p class="rc-form-helper rc-template-disclaimer">
+    <strong>Built-in policies are suggestions — confirm your order or receipt.</strong> Category, membership, third-party seller, and holiday rules may differ.
+  </p>
 </main>
