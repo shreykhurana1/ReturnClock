@@ -17,7 +17,6 @@ class ReminderEmailConfirmationTest < ApplicationSystemTestCase
     fill_in "Confirm Password", with: "Password1!"
     click_button "Create Account"
     assert_selector "main h1", text: "Dashboard"
-    wait_for_builtin_policies(User.find_by!(email_address: email))
 
     page.current_window.resize_to(390, 844)
     visit settings_path(anchor: "alerts")

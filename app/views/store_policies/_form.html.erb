@@ -1,10 +1,8 @@
 <%= render "shared/form_errors", record: @store_policy %>
 
 <%= form_with model: @store_policy, class: "rc-purchase-form", data: { modal_save: !@from_purchase, turbo_frame: ("purchase_editor" if @from_purchase),
-      controller: "rc-policy-template rc-unsaved-form", action: "rc:discard->rc-unsaved-form#discard turbo:submit-start->rc-unsaved-form#start turbo:before-fetch-response->rc-unsaved-form#beforeResponse turbo:submit-end->rc-unsaved-form#finish turbo:before-visit@document->rc-unsaved-form#beforeVisit beforeunload@window->rc-unsaved-form#beforeUnload input->rc-unsaved-form#updateStatus change->rc-unsaved-form#updateStatus submit->rc-unsaved-form#preventDuplicate click@document->rc-unsaved-form#beforeLink:capture pointerdown@document->rc-unsaved-form#resumeProtection:capture keydown@document->rc-unsaved-form#resumeProtection:capture turbo:fetch-request-error@document->rc-unsaved-form#navigationFailed turbo:before-fetch-request@document->rc-unsaved-form#departureRequest turbo:before-fetch-response@document->rc-unsaved-form#departureResponse turbo:load@document->rc-unsaved-form#departureRendered turbo:frame-load@document->rc-unsaved-form#departureRendered",
-      rc_unsaved_form_recovered_value: @store_policy.errors.any?, rc_unsaved_form_origin_scope_value: Current.user.id, rc_unsaved_form_parent_draft_value: @purchase_draft_token.present?, rc_unsaved_form_return_url_value: @purchase_return_path,
-      rc_policy_template_user_value: Current.user.id,
-      rc_policy_template_existing_value: Current.user.store_policies.pluck(:store_name, :window_days).to_json } do |form| %>
+      controller: "rc-unsaved-form", action: "rc:discard->rc-unsaved-form#discard turbo:submit-start->rc-unsaved-form#start turbo:before-fetch-response->rc-unsaved-form#beforeResponse turbo:submit-end->rc-unsaved-form#finish turbo:before-visit@document->rc-unsaved-form#beforeVisit beforeunload@window->rc-unsaved-form#beforeUnload input->rc-unsaved-form#updateStatus change->rc-unsaved-form#updateStatus submit->rc-unsaved-form#preventDuplicate click@document->rc-unsaved-form#beforeLink:capture pointerdown@document->rc-unsaved-form#resumeProtection:capture keydown@document->rc-unsaved-form#resumeProtection:capture turbo:fetch-request-error@document->rc-unsaved-form#navigationFailed turbo:before-fetch-request@document->rc-unsaved-form#departureRequest turbo:before-fetch-response@document->rc-unsaved-form#departureResponse turbo:load@document->rc-unsaved-form#departureRendered turbo:frame-load@document->rc-unsaved-form#departureRendered",
+      rc_unsaved_form_recovered_value: @store_policy.errors.any?, rc_unsaved_form_origin_scope_value: Current.user.id, rc_unsaved_form_parent_draft_value: @purchase_draft_token.present?, rc_unsaved_form_return_url_value: @purchase_return_path } do |form| %>
   <%= hidden_field_tag :origin, "purchase" if @from_purchase %>
   <%= hidden_field_tag :draft, @purchase_draft_token if @purchase_draft_token.present? %>
   <%= hidden_field_tag :sample, params[:sample] if params[:sample].present? %>
@@ -13,7 +11,6 @@
     <div class="rc-form-field">
       <%= form.label :store_name, "Store Name", class: "form-label" %>
       <%= form.text_field :store_name, required: true, class: "form-control", placeholder: "e.g. Campus Store", autocomplete: "organization", maxlength: 255,
-            data: { rc_policy_template_target: "storeName", action: "input->rc-policy-template#syncSelection change->rc-policy-template#syncSelection" },
             aria: @store_policy.errors[:store_name].any? ? { invalid: true, describedby: "store-policy-name-errors" } : {} %>
       <p class="rc-form-helper">Use the store name shown on your receipt.</p>
       <% if @store_policy.errors[:store_name].any? %>
@@ -25,7 +22,6 @@
     <div class="rc-form-field">
       <%= form.label :window_days, "Return Window (days)", class: "form-label" %>
       <%= form.number_field :window_days, min: 1, max: StorePolicy::MAX_WINDOW_DAYS, step: 1, required: true, class: "form-control", placeholder: "30",
-            data: { rc_policy_template_target: "windowDays", action: "input->rc-policy-template#syncSelection change->rc-policy-template#syncSelection" },
             aria: @store_policy.errors[:window_days].any? ? { invalid: true, describedby: "store-policy-window-errors" } : {} %>
       <p class="rc-form-helper">Enter the number of days allowed for returns.</p>
       <% if @store_policy.errors[:window_days].any? %>
