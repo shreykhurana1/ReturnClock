@@ -12,6 +12,7 @@ RSpec.describe PasswordResetJob, type: :job do
     before { allow(Rails).to receive(:cache).and_return(cache) }
 
     it "limits each quarter-hour and the full UTC day" do
+      ActiveJob::Base.queue_adapter.enqueued_jobs.clear
       start = Time.utc(2026, 12, 1, 12)
       4.times do |window|
         travel_to(start + window * 15.minutes)
