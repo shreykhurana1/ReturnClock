@@ -20,16 +20,6 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
 
   private
 
-  def wait_for_builtin_policies(user, total: 14)
-    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 10
-    until user.store_policies.count >= total
-      if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
-        raise "Timed out waiting for #{total} policies (got #{user.store_policies.count})"
-      end
-      sleep 0.05
-    end
-  end
-
   def assert_only_first_party_resources
     external_resources = page.evaluate_script(<<~JS)
       (() => {
