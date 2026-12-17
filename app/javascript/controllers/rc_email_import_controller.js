@@ -1,8 +1,11 @@
-// Frontend-only order email assistant. Everything runs locally in the browser:
-// no network requests, no storage of the pasted email, and no automatic submission.
+// Frontend-only order email assistant. Parsing runs locally in the browser and
+// nothing is submitted automatically. A short-lived tab session snapshot keeps
+// selected items across the Create Store Policy draft handoff and partial retries.
 import { Controller } from "@hotwired/stimulus"
 
 const PREFILL_STORAGE_KEY = "rcPolicyTemplatePrefill"
+const EMAIL_IMPORT_STATE_KEY = "rcEmailImportState"
+const HANDOFF_SNAPSHOT_TTL_MS = 30 * 60 * 1000
 const TOAST_DURATION_MS = 1800
 const TOAST_LEAVE_MS = 180
 const HIGHLIGHT_DURATION_MS = 1600
@@ -1422,7 +1425,7 @@ export function applyGlinerFirst(ruleParsed, spans, source) {
 
 export default class extends Controller {
   static targets = ["input", "status", "review", "store", "order", "date", "total", "items", "policy", "policyCandidates", "createTemplate", "warnings", "extract", "extractLabel"]
-  static values = { policies: Array, user: String }
+  static values = { policies: Array, user: String, externalModel: Boolean }
 
   connect() {
     this.form = this.element.closest("form")
@@ -1444,9 +1447,15 @@ export default class extends Controller {
     this.fallbackRequestId = 0
     this.multiSaving = false
     this.multiSavedItemIndices = new Set()
+    this.savedItemKeys = new Set()
+    this.savedSourceFingerprint = ""
+    this.currentSourceFingerprint = ""
     this.formSubmitHandler = event => this.handleFormSubmit(event)
     this.form?.addEventListener?.("submit", this.formSubmitHandler)
-    this.scheduleGlinerPreload()
+    this.restoreSavedItemKeys()
+    this.restoreHandoffSnapshot()
+    // External model downloads are opt-in so merely opening the form never contacts third parties.
+    if (this.externalModelValue === true) this.scheduleGlinerPreload()
   }
 
   disconnect() {
@@ -1501,6 +1510,222 @@ export default class extends Controller {
     }
   }
 
+  stateStorageKey() {
+    return `${EMAIL_IMPORT_STATE_KEY}:${this.userValue ?? ""}`
+  }
+
+  readPersistedState() {
+    try {
+      if (typeof sessionStorage === "undefined") return null
+      const raw = sessionStorage.getItem(this.stateStorageKey())
+      if (!raw) return null
+      const state = JSON.parse(raw)
+      if (!state || typeof state !== "object") return null
+      if (Date.now() - Number(state.savedAt || 0) > HANDOFF_SNAPSHOT_TTL_MS) {
+        sessionStorage.removeItem(this.stateStorageKey())
+        return null
+      }
+      return state
+    } catch (_) {
+      return null
+    }
+  }
+
+  writePersistedState(patch) {
+    try {
+      if (typeof sessionStorage === "undefined") return
+      const current = this.readPersistedState() || {}
+      const next = { ...current, ...patch, savedAt: Date.now() }
+      sessionStorage.setItem(this.stateStorageKey(), JSON.stringify(next))
+    } catch (_) {
+      // Storage can be unavailable; duplicate protection still works within the page.
+    }
+  }
+
+  clearPersistedState() {
+    try {
+      if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(this.stateStorageKey())
+    } catch (_) {
+      // Ignore unavailable storage.
+    }
+  }
+
+  removeHandoffSnapshot() {
+    const state = this.readPersistedState()
+    if (!state) return
+    delete state.handoff
+    const hasSavedKeys = Array.isArray(state.savedItemKeys) && state.savedItemKeys.length > 0
+    if (!hasSavedKeys) {
+      this.clearPersistedState()
+      return
+    }
+    this.writePersistedState({ savedItemKeys: state.savedItemKeys, handoff: null })
+  }
+
+  ensureSavedItemState() {
+    if (!this.multiSavedItemIndices) this.multiSavedItemIndices = new Set()
+    if (!this.savedItemKeys) this.savedItemKeys = new Set()
+  }
+
+  itemKey(entry) {
+    const index = Number(entry?.index ?? -1)
+    const name = normalizePolicyStoreText(entry?.item?.name || "")
+    return `${index}|${name}`
+  }
+
+  textFingerprint(value) {
+    const text = normalizeEmailText(value || "")
+    let hash = 2166136261
+    for (let index = 0; index < text.length; index += 1) {
+      hash ^= text.charCodeAt(index)
+      hash = Math.imul(hash, 16777619) >>> 0
+    }
+    return `${text.length}:${hash.toString(16)}`
+  }
+
+  scopeSavedKeysToSource() {
+    this.ensureSavedItemState()
+    if (!this.currentSourceFingerprint) return
+    if (!this.savedItemKeys.size) {
+      this.savedSourceFingerprint = this.currentSourceFingerprint
+      return
+    }
+    if (this.savedSourceFingerprint && this.savedSourceFingerprint !== this.currentSourceFingerprint) {
+      this.savedItemKeys = new Set()
+      this.multiSavedItemIndices = new Set()
+      this.savedSourceFingerprint = this.currentSourceFingerprint
+      this.clearPersistedState()
+    } else if (!this.savedSourceFingerprint) {
+      this.savedSourceFingerprint = this.currentSourceFingerprint
+    }
+  }
+
+  isEntrySaved(entry) {
+    this.ensureSavedItemState()
+    return this.multiSavedItemIndices.has(entry.index) || this.savedItemKeys.has(this.itemKey(entry))
+  }
+
+  markEntrySaved(entry) {
+    this.ensureSavedItemState()
+    if (!this.savedSourceFingerprint) this.savedSourceFingerprint = this.currentSourceFingerprint || ""
+    this.multiSavedItemIndices.add(entry.index)
+    this.savedItemKeys.add(this.itemKey(entry))
+    this.persistSavedItemKeys()
+  }
+
+  persistSavedItemKeys() {
+    this.ensureSavedItemState()
+    if (!this.savedItemKeys.size) return
+    this.writePersistedState({
+      savedItemKeys: Array.from(this.savedItemKeys),
+      sourceFingerprint: this.savedSourceFingerprint || this.currentSourceFingerprint || ""
+    })
+  }
+
+  restoreSavedItemKeys() {
+    const state = this.readPersistedState()
+    if (!state) return
+    if (Array.isArray(state.savedItemKeys)) {
+      this.savedItemKeys = new Set(state.savedItemKeys.filter(key => typeof key === "string"))
+    }
+    if (typeof state.sourceFingerprint === "string") this.savedSourceFingerprint = state.sourceFingerprint
+  }
+
+  applySavedKeysToCurrentItems() {
+    this.ensureSavedItemState()
+    const items = Array.isArray(this.parsed?.items) ? this.parsed.items : []
+    const next = new Set()
+    items.forEach((item, index) => {
+      if (this.savedItemKeys.has(this.itemKey({ index, item }))) next.add(index)
+    })
+    this.multiSavedItemIndices = next
+  }
+
+  isPolicyHandoffSubmit(event, form) {
+    const submitter = event?.submitter
+    if (!submitter) return false
+    const formAction = typeof submitter.getAttribute === "function" ? submitter.getAttribute("formaction") : submitter.formAction
+    if (!formAction) return false
+    try {
+      const base = (typeof window !== "undefined" && window.location?.href) || "http://localhost/"
+      const actionUrl = new URL(formAction, base)
+      const formUrl = new URL(form?.action || "", base)
+      return actionUrl.pathname !== formUrl.pathname || actionUrl.search !== formUrl.search
+    } catch (_) {
+      return true
+    }
+  }
+
+  persistHandoffSnapshot() {
+    if (!this.parsed) return
+    const entries = this.selectedEntries()
+    if (!entries.length) return
+    const form = this.form || this.element?.closest?.("form")
+    const itemField = form?.querySelector?.('[name="purchase[item_name]"]')
+    const combinedName = this.combinedItemName(entries.map(entry => entry.item))
+    const expectedItemName = String(itemField?.value || combinedName).trim()
+    this.persistSavedItemKeys()
+    this.writePersistedState({
+      handoff: {
+        parsed: this.parsed,
+        selectedItemIndices: Array.from(this.selectedItemIndices || []),
+        selectedPolicyId: this.selectedPolicyId,
+        expectedItemName
+      }
+    })
+  }
+
+  restoreHandoffSnapshot() {
+    const state = this.readPersistedState()
+    const snapshot = state?.handoff
+    if (!snapshot || !snapshot.parsed || !Array.isArray(snapshot.parsed.items)) return
+    const form = this.form || this.element?.closest?.("form")
+    if (!form) return
+    const itemField = form.querySelector?.('[name="purchase[item_name]"]')
+    const currentName = String(itemField?.value || "").trim()
+    const expectedName = String(snapshot.expectedItemName || "").trim()
+    if (!expectedName || currentName !== expectedName) {
+      // Not the restored draft form this snapshot belongs to; drop it instead of leaking stale selections.
+      this.removeHandoffSnapshot()
+      return
+    }
+    this.parsed = snapshot.parsed
+    const items = this.parsed.items || []
+    const indices = Array.isArray(snapshot.selectedItemIndices) ? snapshot.selectedItemIndices : items.map((_, index) => index)
+    this.selectedItemIndices = indices.filter(index => Number.isInteger(index) && items[index])
+    this.match = matchPolicies(this.parsed, this.safePolicies())
+    const policyField = form.querySelector?.('[name="purchase[store_policy_id]"]')
+    const policyValue = policyField?.value && !String(policyField.value).startsWith("template:") ? String(policyField.value) : null
+    this.selectedPolicyId = policyValue
+    const selectedPolicy = policyValue ? this.safePolicies().find(policy => String(policy.id) === policyValue) : null
+    if (selectedPolicy) {
+      this.match = { selected: selectedPolicy, candidates: [], suggestedTemplate: this.match?.suggestedTemplate || null }
+    }
+    this.multiSavedItemIndices = new Set()
+    this.applySavedKeysToCurrentItems()
+    this.updateSelectedItemsDataset(form, this.selectedItems())
+    this.renderReview()
+    if (typeof form.dispatchEvent === "function") {
+      const EventClass = this.currentEvent()
+      form.dispatchEvent(new EventClass("change", { bubbles: true }))
+    }
+    this.setStatus(`Restored ${this.selectedEntries().length} selected items from your draft. Continue editing or click Add Purchase to save.`)
+    this.removeHandoffSnapshot()
+  }
+
+  purchaseSaveSucceeded(response) {
+    if (!response?.ok) return false
+    if (!response.url) return false
+    try {
+      const base = (typeof window !== "undefined" && window.location?.href) || "http://localhost/"
+      const url = new URL(response.url, base)
+      if (typeof window !== "undefined" && window.location?.origin && url.origin !== window.location.origin) return false
+      return url.pathname === "/dashboard" || url.pathname === "/history"
+    } catch (_) {
+      return false
+    }
+  }
+
   safePolicies() {
     try {
       return Array.isArray(this.policiesValue) ? this.policiesValue : []
@@ -1542,6 +1767,7 @@ export default class extends Controller {
 
   extract() {
     const raw = this.inputTarget?.value || ""
+    this.currentSourceFingerprint = this.textFingerprint(raw)
     this.fallbackRequestId = (this.fallbackRequestId || 0) + 1
     const requestId = this.fallbackRequestId
     if (!raw.trim()) {
@@ -1605,6 +1831,8 @@ export default class extends Controller {
     this.match = matchPolicies(parsed, this.safePolicies())
     this.selectedItemIndices = parsed.items.map((_, index) => index)
     this.multiSavedItemIndices = new Set()
+    this.scopeSavedKeysToSource()
+    this.applySavedKeysToCurrentItems()
     this.selectedPolicyId = this.match.selected ? String(this.match.selected.id) : null
     const form = this.form || this.element?.closest?.("form")
     this.updateSelectedItemsDataset(form, this.selectedItems())
@@ -1618,6 +1846,7 @@ export default class extends Controller {
       this.setExtracting(false)
       return
     }
+    this.currentSourceFingerprint = this.textFingerprint(raw)
     const parsed = this.parseOrderWithRules(raw)
     if (!parsed) {
       this.setExtracting(false)
@@ -1630,6 +1859,7 @@ export default class extends Controller {
   }
 
   async extractWithGlinerFirst(raw, requestId) {
+    this.currentSourceFingerprint = this.textFingerprint(raw)
     const source = normalizeEmailText(raw)
     let spans = []
     let timeoutId = null
@@ -1695,6 +1925,7 @@ export default class extends Controller {
     try {
       let client = this.glinerClient
       if (!client) {
+        if (this.externalModelValue !== true) return
         const module = await import("controllers/rc_gliner_client")
         if (requestId !== this.fallbackRequestId) return
         if (!this.glinerClient) this.glinerClient = new module.GlinerFallbackClient()
@@ -1715,12 +1946,17 @@ export default class extends Controller {
       if (!merged.filledFields.length) return
 
       const previousSelections = Array.isArray(this.selectedItemIndices) ? this.selectedItemIndices : []
+      const previousPolicyId = this.selectedPolicyId
       this.parsed = merged.parsed
       this.match = matchPolicies(this.parsed, this.safePolicies())
       const stillValid = previousSelections.filter(index => this.parsed.items[index])
       this.selectedItemIndices = stillValid.length ? stillValid : this.parsed.items.map((_, index) => index)
       this.multiSavedItemIndices = new Set()
-      this.selectedPolicyId = this.match.selected ? String(this.match.selected.id) : null
+      this.applySavedKeysToCurrentItems()
+      const candidateStillExists = previousPolicyId && this.match?.candidates?.some(candidate => String(candidate.id) === String(previousPolicyId))
+      this.selectedPolicyId = candidateStillExists
+        ? String(previousPolicyId)
+        : (this.match.selected ? String(this.match.selected.id) : null)
       this.updateSelectedItemsDataset(form, this.selectedItems())
       this.renderReview()
       this.setFormSectionsOpen(false)
@@ -2007,20 +2243,30 @@ export default class extends Controller {
     if (event.defaultPrevented) return
     const form = event.target
     if (form !== this.form) return
-    if (!this.multiSavedItemIndices) this.multiSavedItemIndices = new Set()
+    if (this.isPolicyHandoffSubmit(event, form)) {
+      // Keep the selected cards across the policy-creation draft handoff, and let
+      // the normal formaction submission open the policy form instead of saving.
+      const handoffPolicy = form.querySelector?.('[name="purchase[store_policy_id]"]')
+      if (handoffPolicy && String(handoffPolicy.value).startsWith("template:")) handoffPolicy.value = ""
+      this.persistHandoffSnapshot()
+      return
+    }
+    this.ensureSavedItemState()
     const entries = this.selectedEntries()
-    if (entries.length <= 1 && this.multiSavedItemIndices.size === 0) return
+    const hasSavedSelection = entries.some(entry => this.isEntrySaved(entry))
+    if (entries.length <= 1 && !hasSavedSelection) return
     if (form.querySelector?.('[name="purchase_id"]')) return
     const policyField = form.querySelector?.('[name="purchase[store_policy_id]"]')
     if (!policyField || !policyField.value || String(policyField.value).startsWith("template:")) return
     event.preventDefault()
     if (this.multiSaving) return
 
-    const pendingEntries = entries.filter(entry => !this.multiSavedItemIndices.has(entry.index))
+    const pendingEntries = entries.filter(entry => !this.isEntrySaved(entry))
     if (!pendingEntries.length) {
       const guard = this.application?.getControllerForElementAndIdentifier?.(form, "rc-unsaved-form")
       guard?.markClean?.()
       if (guard) guard.submitting = true
+      this.clearPersistedState()
       window.location.assign(this.multiSaveDestination(form))
       return
     }
@@ -2084,7 +2330,7 @@ export default class extends Controller {
         const response = await fetch(form.action, {
           method: "POST",
           credentials: "same-origin",
-          redirect: "manual",
+          redirect: "follow",
           headers: {
             "Accept": "text/html",
             "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
@@ -2092,22 +2338,30 @@ export default class extends Controller {
           },
           body
         })
-        const saved = response.type === "opaqueredirect" || response.ok || response.status === 303
-        if (!saved) throw new Error(`Purchase ${savedCount + 1} failed (${response.status})`)
+        const saved = this.purchaseSaveSucceeded(response)
+        if (!saved) {
+          let destination = ""
+          try { destination = response?.url ? new URL(response.url, "http://localhost").pathname : "" } catch (_) {}
+          if (destination === "/session/new") throw new Error("Your session expired. Sign in again, then retry.")
+          throw new Error(`Purchase ${savedCount + 1} failed (${response?.status ?? "network"})`)
+        }
         savedCount += 1
-        this.multiSavedItemIndices.add(entry.index)
+        this.markEntrySaved(entry)
       }
       guard?.markClean?.()
       if (guard) guard.submitting = true
+      this.clearPersistedState()
       window.location.assign(this.multiSaveDestination(form))
-    } catch (_) {
+    } catch (error) {
+      this.persistSavedItemKeys()
       const remaining = entries.slice(savedCount)
       const names = remaining.map(entry => {
         const name = String(entry.item.name || "Item")
         return name.length > 70 ? `${name.slice(0, 67)}...` : name
       }).join("; ")
       const prefix = savedCount > 0 ? `Saved ${savedCount} of ${entries.length} cards. ` : ""
-      const message = `${prefix}Not saved: ${names}. Please retry.`
+      const reason = error?.message && /session expired/i.test(error.message) ? "Your session expired — sign in again, then retry. " : ""
+      const message = `${prefix}${reason}Not saved: ${names}. Please retry.`
       if (guard) guard.submitting = false
       if (submitter) {
         submitter.disabled = false
@@ -2170,8 +2424,24 @@ export default class extends Controller {
 
   selectPolicy(policyId) {
     this.selectedPolicyId = String(policyId)
+    const form = this.form || this.element?.closest?.("form")
+    const policyField = form?.querySelector?.('[name="purchase[store_policy_id]"]')
+    const policy = this.match?.candidates?.find(candidate => String(candidate.id) === String(policyId)) ||
+      this.match?.selected || null
+    if (policyField) {
+      let option = Array.from(policyField.options || []).find(candidate => String(candidate.value) === String(policyId))
+      const doc = this.element?.ownerDocument || (typeof document !== "undefined" ? document : null)
+      if (!option && policy && doc?.createElement) {
+        option = doc.createElement("option")
+        option.value = String(policyId)
+        option.textContent = policy.label || `${policy.store_name} — ${Number(policy.window_days)} days`
+        option.dataset.windowDays = String(policy.window_days)
+        policyField.appendChild(option)
+      }
+      if (option && policy && !option.dataset?.windowDays) option.dataset.windowDays = String(policy.window_days)
+      if (option) this.setFieldValue(form, "purchase[store_policy_id]", String(policyId))
+    }
     this.renderPolicy()
-    const policy = this.match?.candidates?.find(candidate => String(candidate.id) === String(policyId))
     if (policy) this.setStatus(`Selected policy: ${policy.label || policy.store_name}.`)
   }
 
@@ -2242,16 +2512,10 @@ export default class extends Controller {
     if (this.selectedPolicyId && policyField) {
       const hasOption = Array.from(policyField.options || []).some(option => String(option.value) === String(this.selectedPolicyId))
       if (hasOption) setField("purchase[store_policy_id]", String(this.selectedPolicyId))
-    } else if (!this.selectedPolicyId && policyField && this.match?.suggestedTemplate) {
-      // Older accounts can still use a built-in template option injected by the policy picker.
-      const suggested = this.match.suggestedTemplate
-      const templateOption = Array.from(policyField.options || []).find(option =>
-        option.dataset?.templateId === suggested.id || String(option.value) === `template:${suggested.id}`
-      )
-      if (templateOption) {
-        setField("purchase[store_policy_id]", templateOption.value)
-        this.selectedPolicyId = templateOption.value
-      }
+      else if (policyField.value) setField("purchase[store_policy_id]", "")
+    } else if (policyField && policyField.value) {
+      // A new extraction with no confirmed match must not silently keep an earlier policy.
+      setField("purchase[store_policy_id]", "")
     }
 
     if (statusField && !statusField.value) {

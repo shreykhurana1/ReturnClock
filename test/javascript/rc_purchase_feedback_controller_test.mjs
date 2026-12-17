@@ -242,3 +242,13 @@ test("deadline status distinguishes today, tomorrow, and overdue returns", () =>
   assert.equal(controller.deadlineStatus(-4), "Overdue by 4 days")
   assert.equal(controller.deadlineStatus(7), "7 days left")
 })
+
+test("moving focus away from an unedited store policy select stays quiet until it changes", () => {
+  const controller = build()
+  controller.refresh({ type: "focusout", target: { name: "purchase[store_policy_id]" } })
+  assert.equal(message(controller, "store_policy_id"), "")
+  assert.equal(controller.policyTarget.getAttribute("aria-invalid"), null)
+
+  controller.refresh({ type: "change", target: { name: "purchase[store_policy_id]" } })
+  assert.equal(message(controller, "store_policy_id"), "Store policy must exist")
+})

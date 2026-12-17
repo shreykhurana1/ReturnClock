@@ -122,7 +122,7 @@ export default class extends Controller {
         const response = await fetch(url, {
           method: "POST",
           credentials: "same-origin",
-          redirect: "manual",
+          redirect: "follow",
           keepalive: true,
           headers: {
             "Accept": "text/html",
@@ -135,9 +135,22 @@ export default class extends Controller {
             "store_policy[window_days]": String(template.window_days)
           })
         })
-        const ok = response.type === "opaqueredirect" ||
-          (response.status >= 200 && response.status < 300) ||
-          response.status === 422
+        let ok = false
+        if (response.ok && response.url) {
+          try {
+            const base = (typeof window !== "undefined" && window.location?.href) || "http://localhost/"
+            const path = new URL(response.url, base).pathname
+            ok = path === "/store_policies" || path === "/store_policies/new"
+          } catch (_) {
+            ok = false
+          }
+        }
+        if (!ok && response.status === 422) {
+          // A duplicate policy is already seeded; other 422s (for example a CSRF
+          // error) must stay pending so the next dashboard visit can retry.
+          const body = typeof response.text === "function" ? await response.text().catch(() => "") : ""
+          ok = /already has a policy with that return window/i.test(body)
+        }
         if (ok) {
           completed.add(template.id)
           this.writeProgress(completed)

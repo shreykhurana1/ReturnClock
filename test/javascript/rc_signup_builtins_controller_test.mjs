@@ -41,7 +41,7 @@ test("signup seeding sends every built-in policy asynchronously in the backgroun
   const calls = []
   globalThis.fetch = async (url, options) => {
     calls.push({ url, method: options.method, headers: options.headers, body: options.body, keepalive: options.keepalive })
-    return { type: "opaqueredirect", status: 0, ok: false }
+    return { type: "basic", status: 200, ok: true, url: "/store_policies" }
   }
   try {
     const controller = new SignupBuiltins()
@@ -78,7 +78,7 @@ test("signup seeding keeps progress when a background request fails and resumes 
   let calls = 0
   globalThis.fetch = async () => {
     calls += 1
-    return calls === 1 ? { type: "basic", status: 500, ok: false } : { type: "opaqueredirect", status: 0, ok: false }
+    return calls === 1 ? { type: "basic", status: 500, ok: false, url: "/store_policies" } : { type: "basic", status: 200, ok: true, url: "/store_policies" }
   }
   try {
     const controller = new SignupBuiltins()
@@ -91,7 +91,7 @@ test("signup seeding keeps progress when a background request fails and resumes 
     const retryCalls = []
     globalThis.fetch = async (url, options) => {
       retryCalls.push(options.body.get("store_policy[store_name]"))
-      return { type: "opaqueredirect", status: 0, ok: false }
+      return { type: "basic", status: 200, ok: true, url: "/store_policies" }
     }
     assert.equal(await controller.seed(), true)
     assert.deepEqual(retryCalls, [ "Amazon" ])
@@ -114,7 +114,7 @@ test("an unfinished seed marker resumes on a later dashboard even without the si
   const posted = []
   globalThis.fetch = async (url, options) => {
     posted.push(options.body.get("store_policy[store_name]"))
-    return { type: "opaqueredirect", status: 0, ok: false }
+    return { type: "basic", status: 200, ok: true, url: "/store_policies" }
   }
   try {
     const controller = new SignupBuiltins()
@@ -125,6 +125,44 @@ test("an unfinished seed marker resumes on a later dashboard even without the si
     assert.equal(posted.length, emailModule.POLICY_TEMPLATES.length - 1)
     assert.equal(posted.includes("Amazon"), false)
     assert.equal(storage.saved.get("rcBuiltinPoliciesSeeded:9"), "1")
+  } finally {
+    globalThis.document = previousDocument
+    globalThis.fetch = previousFetch
+    delete globalThis.localStorage
+  }
+})
+
+test("signup seeding does not mark login redirects or non-duplicate 422s as seeded", async () => {
+  const storage = fakeStorage()
+  globalThis.localStorage = storage
+  const previousDocument = globalThis.document
+  const previousFetch = globalThis.fetch
+  globalThis.document = { querySelector: () => ({ content: "token" }) }
+  let calls = 0
+  globalThis.fetch = async () => {
+    calls += 1
+    if (calls === 1) return { type: "basic", status: 200, ok: true, url: "/session/new" }
+    if (calls === 2) {
+      return {
+        type: "basic",
+        status: 422,
+        ok: false,
+        url: "/store_policies",
+        async text() { return "<html>InvalidAuthenticityToken</html>" }
+      }
+    }
+    return { type: "basic", status: 200, ok: true, url: "/store_policies" }
+  }
+  try {
+    const controller = new SignupBuiltins()
+    controller.userValue = "7"
+    controller.createUrlValue = "/store_policies"
+    assert.equal(await controller.seed(), false)
+    const progress = JSON.parse(storage.saved.get("rcBuiltinPoliciesSeeding:7"))
+    assert.equal(progress.includes(emailModule.POLICY_TEMPLATES[0].id), false)
+    assert.equal(progress.includes(emailModule.POLICY_TEMPLATES[1].id), false)
+    assert.equal(progress.length, emailModule.POLICY_TEMPLATES.length - 2)
+    assert.equal(storage.saved.has("rcBuiltinPoliciesSeeded:7"), false)
   } finally {
     globalThis.document = previousDocument
     globalThis.fetch = previousFetch

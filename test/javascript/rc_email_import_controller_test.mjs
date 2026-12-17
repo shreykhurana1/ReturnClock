@@ -548,8 +548,8 @@ test("multi-card save reports unsaved items on partial failure and retries only 
     globalThis.fetch = async (url, options) => {
       postedNames.push(options.body.get("purchase[item_name]"))
       postedPrices.push(options.body.get("purchase[price]"))
-      if (failSecond && postedNames.length === 2) return { type: "basic", status: 422, ok: false }
-      return { type: "opaqueredirect", status: 0, ok: false }
+      if (failSecond && postedNames.length === 2) return { type: "basic", status: 422, ok: false, url: "/purchases" }
+      return { type: "basic", status: 200, ok: true, url: "/dashboard" }
     }
     globalThis.document = { querySelector: () => ({ content: "token" }) }
     globalThis.window = { location: { assign: url => { assignedUrl = url } } }
@@ -628,7 +628,7 @@ test("multi-card save uses only selected items and applies manual edits to combi
     globalThis.fetch = async (url, options) => {
       postedNames.push(options.body.get("purchase[item_name]"))
       postedPrices.push(options.body.get("purchase[price]"))
-      return { type: "opaqueredirect", status: 0, ok: false }
+      return { type: "basic", status: 200, ok: true, url: "/dashboard" }
     }
     globalThis.document = { querySelector: () => ({ content: "token" }) }
     globalThis.window = { location: { assign: url => { assignedUrl = url } } }
@@ -1162,4 +1162,459 @@ test("uses saved store policy keywords when headers and seller labels are absent
     policies: [ { id: 2, store_name: "Amazon — Apple", window_days: 15 } ]
   })
   assert.equal(variantPolicy.store, "Amazon")
+})
+
+test("Create Store Policy handoff during a multi-item import keeps selections instead of saving purchases", () => {
+  const previousSessionStorage = globalThis.sessionStorage
+  const saved = new Map()
+  globalThis.sessionStorage = {
+    getItem: key => saved.has(key) ? saved.get(key) : null,
+    setItem: (key, value) => saved.set(key, String(value)),
+    removeItem: key => saved.delete(key)
+  }
+  try {
+    const controller = new EmailImport()
+    controller.userValue = "7"
+    const itemField = { value: "First; Second" }
+    const policyField = { value: "111" }
+    const form = {
+      action: "/purchases",
+      querySelector: selector => {
+        if (selector === '[name="purchase[item_name]"]') return itemField
+        if (selector === '[name="purchase[store_policy_id]"]') return policyField
+        return null
+      }
+    }
+    controller.form = form
+    controller.parsed = { items: [ { name: "First", price: 1 }, { name: "Second", price: 2 } ] }
+    controller.selectedItemIndices = [ 0, 1 ]
+    controller.selectedPolicyId = "111"
+    controller.multiSavedItemIndices = new Set()
+    controller.savedItemKeys = new Set()
+    let prevented = 0
+    const event = {
+      target: form,
+      defaultPrevented: false,
+      submitter: { getAttribute: name => name === "formaction" ? "/store_policies/from_purchase" : null },
+      preventDefault() { prevented += 1 }
+    }
+
+    controller.handleFormSubmit(event)
+
+    assert.equal(prevented, 0)
+    assert.equal(event.defaultPrevented, false)
+    const state = JSON.parse(saved.get("rcEmailImportState:7"))
+    assert.equal(state.handoff.parsed.items.length, 2)
+    assert.deepEqual(state.handoff.selectedItemIndices, [ 0, 1 ])
+    assert.equal(state.handoff.expectedItemName, "First; Second")
+  } finally {
+    if (previousSessionStorage === undefined) delete globalThis.sessionStorage
+    else globalThis.sessionStorage = previousSessionStorage
+  }
+})
+
+test("restoring a handoff snapshot keeps the selected items without overwriting restored draft fields", () => {
+  const previousSessionStorage = globalThis.sessionStorage
+  const saved = new Map()
+  globalThis.sessionStorage = {
+    getItem: key => saved.has(key) ? saved.get(key) : null,
+    setItem: (key, value) => saved.set(key, String(value)),
+    removeItem: key => saved.delete(key)
+  }
+  try {
+    saved.set("rcEmailImportState:7", JSON.stringify({
+      savedAt: Date.now(),
+      savedItemKeys: [],
+      handoff: {
+        parsed: { items: [ { name: "First", price: 1 }, { name: "Second", price: 2 } ] },
+        selectedItemIndices: [ 0, 1 ],
+        selectedPolicyId: "111",
+        expectedItemName: "First; Second"
+      }
+    }))
+    const itemField = { value: "First; Second" }
+    const policyField = { value: "42" }
+    const formEvents = []
+    const form = {
+      dataset: {},
+      action: "/purchases",
+      dispatchEvent(event) { formEvents.push(event.type); return true },
+      querySelector: selector => {
+        if (selector === '[name="purchase[item_name]"]') return itemField
+        if (selector === '[name="purchase[store_policy_id]"]') return policyField
+        return null
+      }
+    }
+    const controller = new EmailImport()
+    controller.userValue = "7"
+    controller.form = form
+    controller.element = { ownerDocument: { defaultView: { Event: class FakeEvent { constructor(type) { this.type = type } } } } }
+    controller.savedItemKeys = new Set()
+    controller.multiSavedItemIndices = new Set()
+
+    controller.restoreHandoffSnapshot()
+
+    assert.equal(controller.parsed.items.length, 2)
+    assert.deepEqual(controller.selectedItemIndices, [ 0, 1 ])
+    assert.equal(controller.selectedPolicyId, "42")
+    assert.equal(itemField.value, "First; Second")
+    assert.deepEqual(JSON.parse(form.dataset.rcSelectedItems), [ "First", "Second" ])
+    assert.deepEqual(formEvents, [ "change" ])
+    assert.equal(saved.has("rcEmailImportState:7"), false)
+  } finally {
+    if (previousSessionStorage === undefined) delete globalThis.sessionStorage
+    else globalThis.sessionStorage = previousSessionStorage
+  }
+})
+
+test("multi-card save treats a login redirect as failure instead of reporting success", async () => {
+  const previousFormData = globalThis.FormData
+  const previousFetch = globalThis.fetch
+  const previousDocument = globalThis.document
+  const previousWindow = globalThis.window
+  const postedNames = []
+  let assignedUrl = ""
+  try {
+    globalThis.FormData = class FakeFormData {
+      constructor() {
+        this.values = new Map([ [ "authenticity_token", "token" ] ])
+      }
+      set(key, value) { this.values.set(key, value) }
+      entries() { return this.values.entries() }
+    }
+    globalThis.fetch = async (url, options) => {
+      postedNames.push(options.body.get("purchase[item_name]"))
+      return { type: "basic", status: 200, ok: true, url: "http://localhost/session/new" }
+    }
+    globalThis.document = { querySelector: () => ({ content: "token" }) }
+    globalThis.window = {
+      location: {
+        href: "http://localhost/purchases/new",
+        origin: "http://localhost",
+        assign: url => { assignedUrl = url }
+      }
+    }
+    const guard = { submitting: false, start() { this.submitting = true }, markClean() { this.submitting = false } }
+    const submitter = { tagName: "INPUT", value: "Add Purchase", disabled: false }
+    const fields = {
+      'purchase[item_name]': { value: "First; Second" },
+      'purchase[price]': { value: "3.00" },
+      'purchase[store_policy_id]': { value: "111" }
+    }
+    const form = {
+      action: "/purchases",
+      querySelector: selector => {
+        if (selector === '[name="purchase_id"]') return null
+        if (selector.startsWith("input[type=")) return submitter
+        const match = /\[name="([^"]+)"\]/.exec(selector)
+        return match ? fields[match[1]] || null : null
+      }
+    }
+    const controller = new EmailImport()
+    controller.form = form
+    controller.userValue = "7"
+    controller.application = { getControllerForElementAndIdentifier: () => guard }
+    controller.element = { ownerDocument: {} }
+    controller.hasStatusTarget = true
+    controller.statusTarget = { textContent: "" }
+    controller.parsed = { items: [ { name: "First", price: 1 }, { name: "Second", price: 2 } ] }
+    controller.selectedItemIndices = [ 0, 1 ]
+    controller.multiSavedItemIndices = new Set()
+    controller.savedItemKeys = new Set()
+
+    const event = { target: form, defaultPrevented: false, preventDefault() { this.defaultPrevented = true } }
+    controller.handleFormSubmit(event)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await new Promise(resolve => setTimeout(resolve, 0))
+
+    assert.equal(event.defaultPrevented, true)
+    assert.deepEqual(postedNames, [ "First" ])
+    assert.equal(assignedUrl, "")
+    assert.equal(submitter.disabled, false)
+    assert.equal(guard.submitting, false)
+    assert.equal(controller.multiSavedItemIndices.size, 0)
+    assert.match(controller.statusTarget.textContent, /session expired/i)
+    assert.match(controller.statusTarget.textContent, /Not saved: First; Second/)
+  } finally {
+    globalThis.FormData = previousFormData
+    globalThis.fetch = previousFetch
+    globalThis.document = previousDocument
+    globalThis.window = previousWindow
+  }
+})
+
+test("saved item identities persist across re-extraction and reload so retries skip saved cards", async () => {
+  const previousSessionStorage = globalThis.sessionStorage
+  const saved = new Map()
+  globalThis.sessionStorage = {
+    getItem: key => saved.has(key) ? saved.get(key) : null,
+    setItem: (key, value) => saved.set(key, String(value)),
+    removeItem: key => saved.delete(key)
+  }
+  try {
+    const first = new EmailImport()
+    first.userValue = "7"
+    first.parsed = { items: [ { name: "First", price: 1 }, { name: "Second", price: 2 } ] }
+    first.selectedItemIndices = [ 0, 1 ]
+    first.ensureSavedItemState()
+    first.markEntrySaved({ index: 0, item: first.parsed.items[0] })
+    assert.deepEqual(JSON.parse(saved.get("rcEmailImportState:7")).savedItemKeys, [ "0|first" ])
+
+    const second = new EmailImport()
+    second.userValue = "7"
+    second.savedItemKeys = new Set()
+    second.multiSavedItemIndices = new Set()
+    second.restoreSavedItemKeys()
+    second.parsed = { items: [ { name: "First", price: 1 }, { name: "Second", price: 2 } ] }
+    second.selectedItemIndices = [ 0, 1 ]
+    second.applySavedKeysToCurrentItems()
+    assert.equal(second.multiSavedItemIndices.has(0), true)
+    assert.equal(second.multiSavedItemIndices.has(1), false)
+
+    const fields = {
+      'purchase[item_name]': { value: "First; Second" },
+      'purchase[price]': { value: "3.00" },
+      'purchase[store_policy_id]': { value: "111" }
+    }
+    second.form = {
+      action: "/purchases",
+      querySelector: selector => {
+        if (selector === '[name="purchase_id"]') return null
+        const match = /\[name="([^"]+)"\]/.exec(selector)
+        return match ? fields[match[1]] || null : null
+      }
+    }
+    let submittedNames = []
+    second.submitSelectedItems = async (form, entries) => { submittedNames = entries.map(entry => entry.item.name) }
+    const event = { target: second.form, defaultPrevented: false, preventDefault() { this.defaultPrevented = true } }
+    second.handleFormSubmit(event)
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(submittedNames, [ "Second" ])
+  } finally {
+    if (previousSessionStorage === undefined) delete globalThis.sessionStorage
+    else globalThis.sessionStorage = previousSessionStorage
+  }
+})
+
+test("selecting a candidate policy syncs the real purchase form select and dispatches events", () => {
+  const events = []
+  class FakeEvent { constructor(type) { this.type = type } }
+  const option = { value: "3", textContent: "Campus Store — 60 days", dataset: { windowDays: "60" } }
+  const policyField = {
+    value: "",
+    options: [ { value: "2", textContent: "Campus Store — 30 days", dataset: { windowDays: "30" } }, option ],
+    dispatchEvent(event) { events.push(event.type); return true }
+  }
+  const form = {
+    querySelector: selector => selector === '[name="purchase[store_policy_id]"]' ? policyField : null
+  }
+  const controller = new EmailImport()
+  controller.form = form
+  controller.element = { ownerDocument: { defaultView: { Event: FakeEvent } } }
+  controller.hasStatusTarget = true
+  controller.statusTarget = { textContent: "" }
+  controller.selectedPolicyId = null
+  controller.match = {
+    selected: null,
+    candidates: [
+      { id: 2, store_name: "Campus Store", window_days: 30, label: "Campus Store — 30 days" },
+      { id: 3, store_name: "Campus Store", window_days: 60, label: "Campus Store — 60 days" }
+    ]
+  }
+
+  controller.selectPolicy(3)
+
+  assert.equal(policyField.value, "3")
+  assert.deepEqual(events, [ "input", "change" ])
+  assert.equal(controller.selectedPolicyId, "3")
+  assert.match(controller.statusTarget.textContent, /Selected policy: Campus Store — 60 days/)
+})
+
+test("external receipt model is not auto-loaded by default", async () => {
+  const previousSessionStorage = globalThis.sessionStorage
+  const saved = new Map()
+  globalThis.sessionStorage = {
+    getItem: key => saved.has(key) ? saved.get(key) : null,
+    setItem: (key, value) => saved.set(key, String(value)),
+    removeItem: key => saved.delete(key)
+  }
+  try {
+    const controller = new EmailImport()
+    let scheduled = 0
+    controller.scheduleGlinerPreload = () => { scheduled += 1 }
+    controller.element = { closest: () => ({ querySelector: () => null, addEventListener: () => {} }) }
+    controller.connect()
+    assert.equal(scheduled, 0)
+
+    const fallbackController = new EmailImport()
+    fallbackController.externalModelValue = undefined
+    fallbackController.glinerClient = null
+    fallbackController.glinerDisposed = false
+    const parsed = parseOrderEmail("No recognizable fields", { policies: [] })
+    await fallbackController.runGlinerFallback("No recognizable fields", parsed, 1)
+    assert.equal(fallbackController.glinerClient, null)
+  } finally {
+    if (previousSessionStorage === undefined) delete globalThis.sessionStorage
+    else globalThis.sessionStorage = previousSessionStorage
+  }
+})
+
+test("saved item keys are scoped to the same pasted email so different orders are not skipped", () => {
+  const previousSessionStorage = globalThis.sessionStorage
+  const saved = new Map()
+  globalThis.sessionStorage = {
+    getItem: key => saved.has(key) ? saved.get(key) : null,
+    setItem: (key, value) => saved.set(key, String(value)),
+    removeItem: key => saved.delete(key)
+  }
+  try {
+    const controller = new EmailImport()
+    controller.userValue = "7"
+    controller.savedItemKeys = new Set()
+    controller.multiSavedItemIndices = new Set()
+    controller.currentSourceFingerprint = controller.textFingerprint("Order #1\nFirst $1.00\nOrder total: $1.00")
+    controller.savedSourceFingerprint = controller.currentSourceFingerprint
+    controller.markEntrySaved({ index: 0, item: { name: "First" } })
+    assert.equal(controller.savedItemKeys.size, 1)
+    assert.equal(saved.has("rcEmailImportState:7"), true)
+
+    controller.currentSourceFingerprint = controller.textFingerprint("Order #2\nFirst $1.00\nOrder total: $1.00")
+    controller.parsed = { items: [ { name: "First" } ] }
+    controller.scopeSavedKeysToSource()
+
+    assert.equal(controller.savedItemKeys.size, 0)
+    assert.equal(controller.multiSavedItemIndices.size, 0)
+    assert.equal(saved.has("rcEmailImportState:7"), false)
+  } finally {
+    if (previousSessionStorage === undefined) delete globalThis.sessionStorage
+    else globalThis.sessionStorage = previousSessionStorage
+  }
+})
+
+test("apply does not auto-select or create a built-in template policy before the user confirms", () => {
+  const controller = new EmailImport()
+  const itemName = fakeField("purchase[item_name]")
+  const price = fakeField("purchase[price]")
+  const purchaseDate = fakeField("purchase[purchase_date]")
+  const policy = fakeField("purchase[store_policy_id]")
+  policy.options = [
+    { value: "" },
+    { value: "template:amazon-standard", dataset: { templateId: "amazon-standard", windowDays: "30" } }
+  ]
+  const fields = {
+    'purchase[item_name]': itemName,
+    'purchase[price]': price,
+    'purchase[purchase_date]': purchaseDate,
+    'purchase[store_policy_id]': policy
+  }
+  controller.form = {
+    querySelector: selector => {
+      const match = /\[name="([^"]+)"\]/.exec(selector)
+      return match ? fields[match[1]] || null : null
+    },
+    querySelectorAll: () => [],
+    checkValidity: () => true
+  }
+  controller.element = { ownerDocument: { defaultView: { Event: class FakeEvent { constructor(type) { this.type = type } } } } }
+  controller.hasStatusTarget = true
+  controller.statusTarget = { textContent: "" }
+  controller.parsed = {
+    store: "Amazon", marketplace: false, seller: "", purchaseDate: "2026-12-14", orderNumber: "123",
+    orderTotal: 12.99, items: [ { name: "First Item", price: 12.99, quantity: 1, priceSource: "line" } ], warnings: []
+  }
+  controller.selectedItemIndices = [ 0 ]
+  controller.selectedPolicyId = null
+  controller.match = {
+    selected: null,
+    candidates: [],
+    suggestedTemplate: { id: "amazon-standard", store_name: "Amazon", window_days: 30 }
+  }
+
+  controller.apply()
+
+  assert.equal(policy.value, "")
+  assert.deepEqual(policy.events, [])
+  assert.match(controller.statusTarget.textContent, /Please complete: store policy/)
+  controller.disconnect()
+})
+
+test("policy handoff clears an unconfirmed template value from the draft instead of saving it", () => {
+  const previousSessionStorage = globalThis.sessionStorage
+  const saved = new Map()
+  globalThis.sessionStorage = {
+    getItem: key => saved.has(key) ? saved.get(key) : null,
+    setItem: (key, value) => saved.set(key, String(value)),
+    removeItem: key => saved.delete(key)
+  }
+  try {
+    const controller = new EmailImport()
+    controller.userValue = "7"
+    const itemField = { value: "First; Second" }
+    const policyField = { value: "template:amazon-standard" }
+    const form = {
+      action: "/purchases",
+      querySelector: selector => {
+        if (selector === '[name="purchase[item_name]"]') return itemField
+        if (selector === '[name="purchase[store_policy_id]"]') return policyField
+        return null
+      }
+    }
+    controller.form = form
+    controller.parsed = { items: [ { name: "First", price: 1 }, { name: "Second", price: 2 } ] }
+    controller.selectedItemIndices = [ 0, 1 ]
+    controller.multiSavedItemIndices = new Set()
+    controller.savedItemKeys = new Set()
+    controller.handleFormSubmit({
+      target: form,
+      defaultPrevented: false,
+      submitter: { getAttribute: name => name === "formaction" ? "/store_policies/from_purchase" : null },
+      preventDefault() {}
+    })
+    assert.equal(policyField.value, "")
+    assert.equal(saved.has("rcEmailImportState:7"), true)
+  } finally {
+    if (previousSessionStorage === undefined) delete globalThis.sessionStorage
+    else globalThis.sessionStorage = previousSessionStorage
+  }
+})
+
+test("a new extraction with no confirmed policy clears an earlier store policy selection", () => {
+  const controller = new EmailImport()
+  const itemName = fakeField("purchase[item_name]")
+  const price = fakeField("purchase[price]")
+  const purchaseDate = fakeField("purchase[purchase_date]")
+  const policy = fakeField("purchase[store_policy_id]")
+  policy.value = "2"
+  policy.options = [ { value: "" }, { value: "2" } ]
+  const fields = {
+    'purchase[item_name]': itemName,
+    'purchase[price]': price,
+    'purchase[purchase_date]': purchaseDate,
+    'purchase[store_policy_id]': policy
+  }
+  controller.form = {
+    querySelector: selector => {
+      const match = /\[name="([^"]+)"\]/.exec(selector)
+      return match ? fields[match[1]] || null : null
+    },
+    querySelectorAll: () => [],
+    checkValidity: () => true
+  }
+  controller.element = { ownerDocument: { defaultView: { Event: class FakeEvent { constructor(type) { this.type = type } } } } }
+  controller.hasStatusTarget = true
+  controller.statusTarget = { textContent: "" }
+  controller.parsed = {
+    store: "Unknown Shop", marketplace: false, seller: "", purchaseDate: "2026-12-14",
+    orderNumber: "1", orderTotal: 9.99, items: [ { name: "Mug", price: 9.99, quantity: 1, priceSource: "line" } ], warnings: []
+  }
+  controller.selectedItemIndices = [ 0 ]
+  controller.selectedPolicyId = null
+  controller.match = { selected: null, candidates: [], suggestedTemplate: null }
+
+  controller.apply()
+
+  assert.equal(policy.value, "")
+  assert.deepEqual(policy.events, [ "input", "change" ])
+  assert.match(controller.statusTarget.textContent, /Please complete: store policy/)
+  controller.disconnect()
 })

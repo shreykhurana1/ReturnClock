@@ -13,7 +13,30 @@ export function templateOptionLabel(template) {
 }
 
 function optionBaseStore(text) {
-  return normalizePolicyStoreText(String(text || "").split(/\s*[—–]\s*/)[0])
+  return normalizePolicyStoreText(String(text || "").split(/\s*[—–-]\s+/)[0])
+}
+
+function parsePolicyLabel(text) {
+  const raw = String(text || "").trim()
+  const match = /^(?:(?:Edit|Delete)\s+)?(.+?)\s+[—–-]\s+(\d+)\s+days?$/i.exec(raw)
+  if (!match) return null
+  const store = normalizePolicyStoreText(match[1])
+  const days = Number(match[2])
+  if (!store || !Number.isFinite(days)) return null
+  return { store, days }
+}
+
+function decodeBasicHtml(value) {
+  return String(value || "")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, "\"")
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+}
+
+function policyStoreKey(value) {
+  return normalizePolicyStoreText(value).replace(/^the\s+/, "")
 }
 
 export function savedPolicyKeys(options) {
@@ -21,9 +44,10 @@ export function savedPolicyKeys(options) {
   Array.from(options || []).forEach(option => {
     if (!option || !option.value) return
     if (String(option.value).startsWith("template:")) return
-    const days = Number(option.dataset?.windowDays)
+    const parsed = parsePolicyLabel(option.textContent)
+    const days = Number.isFinite(Number(option.dataset?.windowDays)) ? Number(option.dataset.windowDays) : parsed?.days
     if (!Number.isFinite(days)) return
-    const base = optionBaseStore(option.textContent)
+    const base = policyStoreKey(parsed?.store || optionBaseStore(option.textContent))
     if (base) keys.add(`${base}|${days}`)
   })
   return keys
@@ -32,7 +56,7 @@ export function savedPolicyKeys(options) {
 export function availableTemplates(existingOptions) {
   const keys = savedPolicyKeys(existingOptions)
   return POLICY_TEMPLATES.filter(template =>
-    !keys.has(`${normalizePolicyStoreText(template.store)}|${Number(template.window_days)}`)
+    !keys.has(`${policyStoreKey(template.store)}|${Number(template.window_days)}`)
   )
 }
 
@@ -50,8 +74,10 @@ export default class extends Controller {
     this.injectTemplateOptions()
 
     if (!this.select) return
+    this.errorElement = null
     this.changeHandler = event => {
-      if (event.target === this.select) this.templateSelected()
+      if (event.target !== this.select) return
+      this.clearError()
     }
     this.submitHandler = event => this.blockTemplateSubmit(event)
     this.select.addEventListener("change", this.changeHandler)
@@ -61,6 +87,27 @@ export default class extends Controller {
   disconnect() {
     if (this.select) this.select.removeEventListener("change", this.changeHandler)
     if (this.form) this.form.removeEventListener("submit", this.submitHandler, true)
+  }
+
+  clearError() {
+    const error = this.errorElement
+    this.errorElement = null
+    if (error?.remove) error.remove()
+  }
+
+  showError(message) {
+    const text = String(message || "Could not create or find the store policy. Refresh the page and choose it again.")
+    const doc = this.select?.ownerDocument || (typeof document !== "undefined" ? document : null)
+    if (!doc?.createElement || !this.select?.insertAdjacentElement) return
+    if (!this.errorElement) {
+      const error = doc.createElement("p")
+      error.className = "rc-live-error rc-policy-picker-error"
+      error.setAttribute("role", "alert")
+      error.setAttribute("aria-live", "polite")
+      this.select.insertAdjacentElement("afterend", error)
+      this.errorElement = error
+    }
+    this.errorElement.textContent = text
   }
 
   createUrl() {
@@ -142,14 +189,6 @@ export default class extends Controller {
     this.select.appendChild(group)
   }
 
-  templateSelected() {
-    if (!this.select) return
-    const option = this.select.selectedOptions?.[0]
-    if (option && String(option.value).startsWith("template:")) {
-      this.ensurePolicyForOption(option).catch(() => {})
-    }
-  }
-
   ensurePolicyForOption(option) {
     if (!option) return Promise.resolve("")
     if (!String(option.value).startsWith("template:")) return Promise.resolve(String(option.value))
@@ -168,7 +207,7 @@ export default class extends Controller {
 
     if (this.select) this.select.setAttribute("aria-busy", "true")
     try {
-      const token = document.querySelector('meta[name="csrf-token"]')?.content || ""
+      const token = (typeof document !== "undefined" && document.querySelector('meta[name="csrf-token"]')?.content) || ""
       const response = await fetch(this.createUrl(), {
         method: "POST",
         credentials: "same-origin",
@@ -186,17 +225,45 @@ export default class extends Controller {
       const html = await response.text()
       let policyId = this.findPolicyId(html, storeName, windowDays)
       if (!policyId) policyId = this.findExistingOptionId(storeName, windowDays)
-      if (!policyId) throw new Error("Could not create the private policy")
+      if (!policyId) {
+        // The policy may already exist from a background seeding request or another
+        // tab even though this page rendered before it existed. Refresh and re-check.
+        policyId = await this.findPolicyIdFromIndex(storeName, windowDays)
+      }
+      if (!policyId) throw new Error("Could not create or find the store policy. Refresh the page and choose it again.")
 
       option.value = policyId
       delete option.dataset.templateId
       delete option.dataset.templateStoreName
       option.textContent = templateOptionLabel({ store_name: storeName, window_days: windowDays })
       if (option.selected && this.select) this.select.value = policyId
+      this.clearError()
       return policyId
     } finally {
       if (this.select) this.select.removeAttribute("aria-busy")
     }
+  }
+
+  async findPolicyIdFromIndex(storeName, windowDays) {
+    try {
+      const response = await fetch(this.createUrl(), {
+        method: "GET",
+        credentials: "same-origin",
+        headers: { "Accept": "text/html" }
+      })
+      if (!response.ok) return ""
+      const html = await response.text()
+      return this.findPolicyId(html, storeName, windowDays)
+    } catch (_) {
+      return ""
+    }
+  }
+
+  matchesPolicyLabel(value, storeName, windowDays) {
+    const parsed = parsePolicyLabel(value)
+    return Boolean(parsed &&
+      parsed.store === normalizePolicyStoreText(storeName) &&
+      parsed.days === Number(windowDays))
   }
 
   findPolicyId(html, storeName, windowDays) {
@@ -205,16 +272,19 @@ export default class extends Controller {
         const doc = new DOMParser().parseFromString(html, "text/html")
         const links = Array.from(doc.querySelectorAll('a[href*="/edit"]'))
           .filter(anchor => /\/store_policies\/\d+\/edit/.test(anchor.getAttribute("href") || ""))
-        const targetLabel = `Edit ${storeName} — ${pluralizeDays(windowDays)}`
-        const exact = links.find(anchor => (anchor.getAttribute("aria-label") || "") === targetLabel)
-        const fallback = links.find(anchor => (anchor.getAttribute("aria-label") || "").startsWith(`Edit ${storeName}`))
-        const href = (exact || fallback)?.getAttribute("href") || ""
+        const link = links.find(anchor => this.matchesPolicyLabel(anchor.getAttribute("aria-label") || "", storeName, windowDays))
+        const href = link?.getAttribute("href") || ""
         const match = /\/store_policies\/(\d+)\/edit/.exec(href)
         if (match) return match[1]
       }
-      const escaped = String(storeName).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-      const match = new RegExp(`href="/store_policies/(\\d+)/edit"[^>]*aria-label="Edit ${escaped}`).exec(html)
-      if (match) return match[1]
+      const tags = String(html || "").match(/<a\b[^>]*>/gi) || []
+      for (const tag of tags) {
+        const href = /href="([^"]+)"/i.exec(tag)?.[1] || ""
+        const pathMatch = /\/store_policies\/(\d+)\/edit/.exec(decodeBasicHtml(href))
+        if (!pathMatch) continue
+        const label = decodeBasicHtml(/aria-label="([^"]*)"/i.exec(tag)?.[1] || "")
+        if (this.matchesPolicyLabel(label, storeName, windowDays)) return pathMatch[1]
+      }
     } catch (_) {
       // fall through to existing-option lookup
     }
@@ -222,10 +292,17 @@ export default class extends Controller {
   }
 
   findExistingOptionId(storeName, windowDays) {
-    const label = templateOptionLabel({ store_name: storeName, window_days: windowDays })
-    const match = Array.from(this.select?.options || []).find(option =>
-      !option.dataset?.templateId && option.value && /^\d+$/.test(String(option.value)) && option.textContent.trim() === label
-    )
+    const targetStore = normalizePolicyStoreText(storeName)
+    const targetDays = Number(windowDays)
+    const match = Array.from(this.select?.options || []).find(option => {
+      if (option.dataset?.templateId) return false
+      const value = String(option.value || "")
+      if (!/^\d+$/.test(value)) return false
+      const parsed = parsePolicyLabel(option.textContent)
+      if (parsed) return parsed.store === targetStore && parsed.days === targetDays
+      const days = Number(option.dataset?.windowDays)
+      return normalizePolicyStoreText(optionBaseStore(option.textContent)) === targetStore && days === targetDays
+    })
     return match ? String(match.value) : ""
   }
 
@@ -233,13 +310,16 @@ export default class extends Controller {
     if (this.resubmitting || !this.select) return
     const option = this.select.selectedOptions?.[0]
     if (!option || !String(option.value).startsWith("template:")) return
+    const requestedSubmitter = event.submitter
+    if (requestedSubmitter && typeof requestedSubmitter.getAttribute === "function" && requestedSubmitter.getAttribute("formaction")) return
 
     event.preventDefault()
     event.stopImmediatePropagation()
     if (this.pendingSubmit) return
 
-    const submitter = event.submitter || this.form.querySelector('button[type="submit"]:not([formaction])')
+    const submitter = requestedSubmitter || this.form.querySelector('button[type="submit"]:not([formaction]), input[type="submit"]:not([formaction])')
     this.pendingSubmit = this.ensurePolicyForOption(option).then(() => {
+      this.clearError()
       this.resubmitting = true
       try {
         if (typeof this.form.requestSubmit === "function") this.form.requestSubmit(submitter || undefined)
@@ -247,7 +327,9 @@ export default class extends Controller {
       } finally {
         this.resubmitting = false
       }
-    }).catch(() => {}).finally(() => {
+    }).catch(error => {
+      this.showError(error?.message)
+    }).finally(() => {
       this.pendingSubmit = null
     })
   }

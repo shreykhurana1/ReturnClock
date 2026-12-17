@@ -15,10 +15,11 @@ export default class extends Controller {
     this.render()
   }
 
-  // A modal can focus Item Name automatically. Leaving it without editing should stay quiet.
+  // Fields can be focused automatically (modal focus or email-import reveal). Leaving an
+  // unedited field must stay quiet and avoid inserting an error under the pointer.
   refresh(event) {
     const field = event.target.name?.match(/\[(\w+)\]$/)?.[1]
-    if (field && (field !== "item_name" || event.type !== "focusout")) this.touched.add(field)
+    if (field && event.type !== "focusout") this.touched.add(field)
     this.render()
   }
 

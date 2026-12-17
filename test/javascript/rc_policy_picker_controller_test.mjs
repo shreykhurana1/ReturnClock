@@ -67,3 +67,140 @@ test("submitting with a built-in template blocks once, creates the policy, then 
   await controller.pendingSubmit
   assert.equal(requested, submitter)
 })
+
+test("findPolicyId matches entity-encoded and normalized policy labels", () => {
+  const controller = new PolicyPicker()
+  const html = '<a href="/store_policies/5/edit" aria-label="Edit Lowe&#39;s — 90 days">Edit</a>'
+  assert.equal(controller.findPolicyId(html, "Lowe's", 90), "5")
+  assert.equal(controller.findPolicyId(html, "lowe s", 90), "5")
+  assert.equal(controller.findPolicyId(html, "Lowe's", 30), "")
+})
+
+test("createPolicyForOption recovers from a duplicate 422 by refreshing the policy list", async () => {
+  const previousFetch = globalThis.fetch
+  const previousDocument = globalThis.document
+  const calls = []
+  try {
+    globalThis.fetch = async (url, options) => {
+      calls.push({ url, method: options.method })
+      if (options.method === "POST") {
+        return { ok: false, status: 422, async text() { return "<html>duplicate policy error</html>" } }
+      }
+      return {
+        ok: true,
+        status: 200,
+        async text() {
+          return '<a href="/store_policies/77/edit" aria-label="Edit Amazon — 30 days">Edit</a>'
+        }
+      }
+    }
+    globalThis.document = { querySelector: () => ({ content: "token" }) }
+
+    const controller = new PolicyPicker()
+    const attrs = {}
+    const select = {
+      value: "template:amazon-standard",
+      setAttribute: (name, value) => { attrs[name] = value },
+      removeAttribute: name => { delete attrs[name] },
+      setCustomValidity: () => {},
+      options: []
+    }
+    const option = {
+      value: "template:amazon-standard",
+      dataset: { templateId: "amazon-standard", templateStoreName: "Amazon", windowDays: "30" },
+      selected: true,
+      textContent: "Amazon — 30 days"
+    }
+    select.options = [ option ]
+    controller.select = select
+    controller.createUrlValue = "/store_policies"
+    controller.errorElement = null
+
+    const id = await controller.createPolicyForOption(option)
+
+    assert.equal(id, "77")
+    assert.equal(option.value, "77")
+    assert.equal(option.dataset.templateId, undefined)
+    assert.equal(option.textContent, "Amazon — 30 days")
+    assert.equal(select.value, "77")
+    assert.deepEqual(calls.map(call => call.method), [ "POST", "GET" ])
+  } finally {
+    globalThis.fetch = previousFetch
+    globalThis.document = previousDocument
+  }
+})
+
+test("a failed built-in policy creation surfaces an error and does not silently drop submission", async () => {
+  const controller = new PolicyPicker()
+  let prevented = false
+  let requested = 0
+  const option = { value: "template:amazon-standard", selected: true, dataset: {} }
+  const errorElement = {
+    className: "",
+    textContent: "",
+    attrs: {},
+    removed: false,
+    setAttribute(name, value) { this.attrs[name] = value },
+    remove() { this.removed = true }
+  }
+  const select = {
+    selectedOptions: [ option ],
+    ownerDocument: { createElement: () => errorElement },
+    insertAdjacentElement: () => {}
+  }
+  controller.select = select
+  controller.form = {
+    querySelector: () => null,
+    requestSubmit: () => { requested += 1 }
+  }
+  controller.resubmitting = false
+  controller.pendingSubmit = null
+  controller.pendingCreates = new Map()
+  controller.errorElement = null
+  controller.ensurePolicyForOption = async () => { throw new Error("Could not create or find the store policy.") }
+
+  controller.blockTemplateSubmit({
+    preventDefault() { prevented = true },
+    stopImmediatePropagation() {},
+    submitter: { id: "submitter" }
+  })
+  await controller.pendingSubmit
+
+  assert.equal(prevented, true)
+  assert.equal(requested, 0)
+  assert.match(errorElement.textContent, /Could not create or find the store policy/)
+  assert.equal(errorElement.attrs.role, "alert")
+})
+
+test("formaction handoff submissions are not blocked or materialized by the picker", () => {
+  const controller = new PolicyPicker()
+  let prevented = 0
+  let stopped = 0
+  let ensured = 0
+  controller.select = { selectedOptions: [ { value: "template:amazon-standard" } ] }
+  controller.form = {}
+  controller.resubmitting = false
+  controller.pendingSubmit = null
+  controller.pendingCreates = new Map()
+  controller.ensurePolicyForOption = async () => { ensured += 1 }
+
+  controller.blockTemplateSubmit({
+    preventDefault() { prevented += 1 },
+    stopImmediatePropagation() { stopped += 1 },
+    submitter: { getAttribute: name => name === "formaction" ? "/store_policies/from_purchase" : null }
+  })
+
+  assert.equal(prevented, 0)
+  assert.equal(stopped, 0)
+  assert.equal(ensured, 0)
+  assert.equal(controller.pendingSubmit, null)
+})
+
+test("availableTemplates treats 'The Home Depot' and 'Home Depot' as the same store", () => {
+  const existing = [
+    { value: "1", textContent: "The Home Depot — 90 days", dataset: { windowDays: "90" } }
+  ]
+  const ids = availableTemplates(existing).map(template => template.id)
+  assert.equal(ids.includes("homedepot-standard"), false)
+  assert.equal(ids.includes("amazon-standard"), true)
+})
